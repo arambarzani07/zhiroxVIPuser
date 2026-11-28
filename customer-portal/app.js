@@ -653,7 +653,7 @@ function buildLedgerEntry(item) {
   if(dateText)addText(entry,'div',dateText,'entry-meta ledger-print-date');
   if(typeof item.note==='string'&&item.note.trim())addText(entry,'div',item.note.trim(),'entry-meta entry-note-preview');
   if (!isPayment) {
-    addText(entry, 'div', `ماوە: ${money(item.remaining, item.currency)}`, 'entry-meta');
+    if (item.remaining != null) addText(entry, 'div', `ماوە: ${money(item.remaining, item.currency)}`, 'entry-meta');
     if (item.due_date) {
       const overdue = isOverdueDebt(item);
       const dueLine = document.createElement('div');
