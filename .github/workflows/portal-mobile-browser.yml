@@ -25,6 +25,8 @@ jobs:
       - name: Validate and stage public files
         working-directory: customer-portal
         run: node scripts/release-gate.cjs
+      - name: Exercise actual service worker with isolated synthetic push events
+        run: node customer-portal/tests/push-worker.cjs
       - name: Install pinned Playwright
         run: npm install --prefix "$RUNNER_TEMP/portal-browser" --no-audit --no-fund --ignore-scripts playwright@1.58.2
       - name: Install browser and system libraries
