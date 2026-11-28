@@ -29,17 +29,18 @@ function portalUrl(value) {
 self.addEventListener('push', (event) => {
   let data = {};
   try {
-    data = event.data ? event.data.json() : {};
+    const payload = event.data ? event.data.json() : null;
+    if (payload && typeof payload === 'object' && !Array.isArray(payload)) data = payload;
   } catch (_) {
     data = {};
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'ZHIROX', {
-      body: data.body || '',
+    self.registration.showNotification(typeof data.title === 'string' && data.title.trim() ? data.title : 'ZHIROX', {
+      body: typeof data.body === 'string' ? data.body : '',
       icon: './apple-touch-icon.png',
       badge: './apple-touch-icon.png',
-      data: { url: portalUrl(data.url) },
+      data: { url: portalUrl(typeof data.url === 'string' ? data.url : PORTAL_PATH) },
     }),
   );
 });
