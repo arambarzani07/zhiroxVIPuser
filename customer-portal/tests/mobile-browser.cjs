@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{
   const p=route.request().postDataJSON();calls.push(p.action);
   if(p.token!==token)return route.fulfill({status:400,headers,contentType:'application/json',body:'{"error":"link_unavailable"}'});
   let data={};
-  if(p.action==='portal')data={market_name:'مارکێتی تاقیکاری',customer_name:'کڕیاری تاقیکاری',effective_remaining_iqd:75000,totals:[{currency:'IQD',total_debt:100000,paid:25000,remaining:75000}],rows:[],has_more:false};
+  if(p.action==='portal')data={market_name:'مارکێتی تاقیکاری',customer_name:'کڕیاری تاقیکاری',effective_remaining_iqd:75000,totals:[{currency:'IQD',total_debt:100000,paid:25000,remaining:75000}],rows:[{id:'source-loan-fixture',kind:'debt',currency:'IQD',amount:10000,remaining:null,occurred_at:'2026-11-28T12:00:00Z',note:'مامەڵەی تاقیکاری'}],has_more:false};
   else if(p.action==='notifications')data={items:[],notifications:[]};
   else if(p.action==='preferences')data={due_reminders:true,monthly_statements:true,manual_messages:true};
   else if(p.action==='statement')data={market_name:'مارکێتی تاقیکاری',customer_name:'کڕیاری تاقیکاری',from_date:p.from_date,to_date:p.to_date,generated_at:'2026-11-28T12:00:00Z',rows:Array.from({length:40},(_,i)=>({name:'کاڵای تاقیکاری '+(i+1),amount:1000+i,currency:'IQD',date:'2026-11-20'})),row_count:40};
@@ -49,6 +49,10 @@ const server=http.createServer((req,res)=>{
   const sizes=await page.evaluate(()=>({w:document.documentElement.clientWidth,s:document.documentElement.scrollWidth}));assert(sizes.s<=sizes.w+2,view+' overflow '+JSON.stringify(sizes));
  }
  console.log(device+' six tabs and viewport PASS');
+ await page.locator('#transactionsTab').click();await page.locator('#transactionsView').waitFor({state:'visible'});
+ const sourceEntry=page.locator('[data-event-id="source-loan-fixture"]');await sourceEntry.waitFor({state:'visible'});assert(!(await sourceEntry.innerText()).includes('ماوە:'),'unknown per-loan balance must not display zero');
+ console.log(device+' authoritative transaction without per-loan balance PASS');
+ await page.locator('#statementTab').click();await page.locator('#statementView').waitFor({state:'visible'});
  await page.evaluate(()=>{document.getElementById('statementFromDate').value='2026-11-01';document.getElementById('statementToDate').value='2026-11-28';});
  await page.locator('#generatePeriodStatement').click();await page.locator('#periodStatementDocument').waitFor({state:'visible'});assert.equal(await page.locator('#periodStatementRows tr').count(),40);console.log(device+' statement 40 synthetic rows PASS');
  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});Object.defineProperty(navigator,'canShare',{value:undefined,configurable:true});});
