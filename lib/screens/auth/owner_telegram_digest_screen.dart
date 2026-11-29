@@ -135,9 +135,9 @@ class _OwnerTelegramDigestScreenState extends State<OwnerTelegramDigestScreen>
                   IconButton(onPressed: _loading || _working ? null : _refresh, icon: const Icon(Icons.refresh_rounded)),
                 ]),
                 const SizedBox(height: 14),
-                const Text('هەر ڕۆژ 08:30 بە کاتی عێراق، کورتەی Health، Queue، Dead-letter، Telegram/PDF و Risk بۆ Telegramی Owner دەنێردرێت.', style: TextStyle(height: 1.6)),
+                const Text('هەر ڕۆژ 08:30 بە کاتی عێراق، پوختەی تەندروستی سیستەم، ڕیزی کارەکان، شکستەکان، تێلەگرام، PDF و مەترسی بۆ تێلەگرامی خاوەن دەنێردرێت.', style: TextStyle(height: 1.6)),
                 const SizedBox(height: 8),
-                const Text('ئەگەر ناردن سەرکەوتوو نەبێت، worker هەر 15 خولەک retry دەکات تا سەرکەوتن؛ لە هەر ڕۆژێک تەنها یەک Digest نێردرێت.', style: TextStyle(fontSize: 12.5, height: 1.6)),
+                const Text('ئەگەر ناردن سەرکەوتوو نەبێت، سیستەم هەر 15 خولەک دووبارە هەوڵ دەدات؛ لە هەر ڕۆژێک تەنها یەک پوختە دەنێردرێت.', style: TextStyle(fontSize: 12.5, height: 1.6)),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, style: TextStyle(color: scheme.error, fontWeight: FontWeight.w700)),
@@ -158,7 +158,7 @@ class _OwnerTelegramDigestScreenState extends State<OwnerTelegramDigestScreen>
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Icon(Icons.security_rounded, color: scheme.secondary),
                 const SizedBox(width: 10),
-                const Expanded(child: Text('Chat ID یان Bot Token بە دەست نانووسرێت. پەیوەندی بە deep-link ـی کاتی و backend ـی پارێزراو دروست دەبێت.', style: TextStyle(fontSize: 12.5, height: 1.6))),
+                const Expanded(child: Text('ناسنامەی گفتوگۆ یان کلیلی بۆت بە دەست نانووسرێت. پەیوەندی بە بەستەرێکی کاتی و سەرڤەرێکی پارێزراو دروست دەبێت.', style: TextStyle(fontSize: 12.5, height: 1.6))),
               ]),
             ),
           ],
