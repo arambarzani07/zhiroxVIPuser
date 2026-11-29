@@ -1,4 +1,5 @@
 from pathlib import Path
+from resolve_owner_build import resolve_owner_build
 
 
 def require(condition: bool, message: str) -> None:
@@ -23,7 +24,12 @@ require("import 'package:zhirox/widgets/auto_update_gate.dart';" in main, 'main 
 require('AutoUpdateGate(' in main, 'main must wrap the app with AutoUpdateGate')
 require('--build-number "$BUILD_NUMBER"' in workflow, 'iOS build must use resolved edition build number')
 require('--dart-define=ZHIROX_BUILD_NUMBER="$BUILD_NUMBER"' in workflow, 'iOS build must embed resolved update build number')
-require('Align Owner build number with User' in workflow, 'owner build must align to the latest user build number')
+require('Resolve monotonically increasing Owner build number' in workflow, 'owner builds must increase independently')
+require('scripts/resolve_owner_build.py' in workflow, 'owner build must use the verified resolver')
+require('owner-update.json' in workflow, 'owner build must read the last published owner manifest')
+require(resolve_owner_build(2826, 2826) == 2827, 'same user build must not block owner updates')
+require(resolve_owner_build(2830, 2826) == 2830, 'newer user build remains the floor')
+require(resolve_owner_build(2826, 2829) == 2830, 'owner builds must not regress')
 require('user-update.json' in workflow, 'owner build alignment must read the user update manifest')
 require('--dart-define=ZHIROX_APP_EDITION="$UPDATE_EDITION"' in workflow, 'iOS build must embed app edition')
 require('rollout_percent' in service, 'update service must honor staged rollout policy')
