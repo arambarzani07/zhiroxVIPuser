@@ -164,8 +164,8 @@ class _OwnerAutoPilotControlCenterScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AppSectionHeader(
-            title: 'دۆخی گشتی AutoPilot',
-            subtitle: 'کورتەی تەندروستی automation ـی هەموو مارکێتەکان',
+            title: 'دۆخی گشتیی بەڕێوەبردنی خۆکار',
+            subtitle: 'پوختەی دۆخی کارە خۆکارەکانی هەموو مارکێتەکان',
           ),
           const SizedBox(height: 14),
           LayoutBuilder(
@@ -188,7 +188,7 @@ class _OwnerAutoPilotControlCenterScreenState
                     width: width,
                     child: _metric(
                       context,
-                      label: 'Healthy',
+                      label: 'سەقامگیر',
                       value: _number(overview['healthy']),
                       icon: Icons.check_circle_outline_rounded,
                       tint: const Color(0xFF0B9270),
@@ -198,7 +198,7 @@ class _OwnerAutoPilotControlCenterScreenState
                     width: width,
                     child: _metric(
                       context,
-                      label: 'Degraded',
+                      label: 'لاوازبوو',
                       value: _number(overview['degraded']),
                       icon: Icons.warning_amber_rounded,
                       tint: const Color(0xFFC47B17),
@@ -208,7 +208,7 @@ class _OwnerAutoPilotControlCenterScreenState
                     width: width,
                     child: _metric(
                       context,
-                      label: 'Attention',
+                      label: 'پێویستی بە سەرنجە',
                       value: _number(overview['attention']),
                       icon: Icons.error_outline_rounded,
                       tint: scheme.error,
@@ -218,7 +218,7 @@ class _OwnerAutoPilotControlCenterScreenState
                     width: width,
                     child: _metric(
                       context,
-                      label: 'Active Queue',
+                      label: 'ڕیزی کارە چالاکەکان',
                       value: _number(overview['active_queue']),
                       icon: Icons.schedule_send_rounded,
                     ),
@@ -227,7 +227,7 @@ class _OwnerAutoPilotControlCenterScreenState
                     width: width,
                     child: _metric(
                       context,
-                      label: 'Dead-letter',
+                      label: 'کارە شکست‌هێناوەکان',
                       value: _number(overview['dead_letter']),
                       icon: Icons.report_gmailerrorred_rounded,
                       tint: scheme.error,
@@ -555,7 +555,7 @@ class _OwnerAutoPilotControlCenterScreenState
     final isSystemOwner = auth.user?.getBoolValue('is_system_owner') ?? false;
     if (!isSystemOwner) {
       return Scaffold(
-        appBar: AppBar(title: const Text('AutoPilot Control Center')),
+        appBar: AppBar(title: const Text('ناوەندی بەڕێوەبردنی خۆکار')),
         body: const OwnerStatePanel.error(
           title: 'دەستگەیشتن ڕێگەپێنەدراوە',
           message: 'تەنها System Owner دەتوانێت ئەم ناوەندە ببینێت.',
@@ -583,7 +583,7 @@ class _OwnerAutoPilotControlCenterScreenState
 
     if (_error != null && _data.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('AutoPilot Control Center')),
+        appBar: AppBar(title: const Text('ناوەندی بەڕێوەبردنی خۆکار')),
         body: OwnerStatePanel.error(
           message: _error,
           onAction: () => unawaited(_refresh()),
@@ -593,7 +593,7 @@ class _OwnerAutoPilotControlCenterScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AutoPilot Control Center'),
+        title: const Text('ناوەندی بەڕێوەبردنی خۆکار'),
         actions: [
           IconButton(
             tooltip: 'نوێکردنەوە',
