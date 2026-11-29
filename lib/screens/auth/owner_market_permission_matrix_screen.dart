@@ -210,18 +210,6 @@ class _OwnerMarketPermissionMatrixScreenState
         title: const Text('دەسەڵات بەپێی مارکێت'),
         actions: [
           IconButton(
-            tooltip: 'پلان و سنوور',
-            onPressed: _saving
-                ? null
-                : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const OwnerPlanMarketControlScreen(),
-                      ),
-                    ),
-            icon: const Icon(Icons.layers_rounded),
-          ),
-          IconButton(
             tooltip: 'نوێکردنەوە',
             onPressed: _loadingMatrix || _selectedMarketId == null
                 ? null
