@@ -282,7 +282,7 @@ class _OwnerRecoveryDeviceCenterScreenState
                   }
                   Navigator.pop(ctx, true);
                 },
-                child: const Text('Recovery'),
+                child: const Text('گەڕاندنەوە'),
               ),
             ],
           ),
@@ -508,7 +508,7 @@ class _OwnerRecoveryDeviceCenterScreenState
                 child: FilledButton.icon(
                   onPressed: () => _recoverAccount(item),
                   icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                  label: const Text('Recovery'),
+                  label: const Text('گەڕاندنەوە'),
                 ),
               ),
             ],
