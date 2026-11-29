@@ -88,7 +88,7 @@ class _OwnerTelegramBotSettingsScreenState
     final ok = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('ناچالاککردنی Telegram Bot'),
+            title: const Text('ناچالاککردنی بۆتی تێلەگرام'),
             content: const Text(
               'دڵنیایت؟ Webhook دادەخرێت و Bot Token لە Vault دەسڕدرێتەوە.',
             ),
@@ -130,7 +130,7 @@ class _OwnerTelegramBotSettingsScreenState
 
     if (!isOwner) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Telegram Bot')),
+        appBar: AppBar(title: const Text('بۆتی تێلەگرام')),
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
@@ -148,7 +148,7 @@ class _OwnerTelegramBotSettingsScreenState
     final verified = status?.verified == true;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Telegram Bot')),
+      appBar: AppBar(title: const Text('بۆتی تێلەگرام')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -199,7 +199,7 @@ class _OwnerTelegramBotSettingsScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Bot Token', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('کلیلی بۆت', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 6),
                   Text(
                     'Token تەنها لێرە دەنێردرێت بۆ backend. لە ئامێر هەڵناگیرێت و دوای پشتڕاستکردنەوە لە Supabase Vault پارێزراو دەبێت.',
@@ -244,7 +244,7 @@ class _OwnerTelegramBotSettingsScreenState
                       child: OutlinedButton.icon(
                         onPressed: _saving ? null : _clear,
                         icon: const Icon(Icons.link_off_rounded),
-                        label: const Text('ناچالاککردنی Telegram Bot'),
+                        label: const Text('ناچالاککردنی بۆتی تێلەگرام'),
                       ),
                     ),
                   ],
@@ -261,8 +261,8 @@ class _OwnerTelegramBotSettingsScreenState
                   foregroundColor: const Color(0xFF0B9270),
                   child: const Icon(Icons.summarize_rounded),
                 ),
-                title: const Text('Daily Owner Digest', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('Telegramی Owner پەیوەست بکە • کورتەی ڕۆژانە 08:30'),
+                title: const Text('پوختەی ڕۆژانەی خاوەن', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('تێلەگرامی خاوەن پەیوەست بکە • پوختەی ڕۆژانە 08:30'),
                 trailing: const Icon(Icons.chevron_left_rounded),
                 onTap: configured
                     ? () => Navigator.push(
