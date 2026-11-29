@@ -136,7 +136,7 @@ class _OwnerPlanMarketControlScreenState
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: item.label,
-                  helperText: '${item.description} • max ${item.maxValue}',
+                  helperText: '${item.description} • زۆرترین ${item.maxValue}',
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -296,7 +296,7 @@ class _OwnerPlanMarketControlScreenState
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'سنووری تایبەت',
-                    helperText: '٠ = بێ سنوور • max ${entry.maxValue}',
+                    helperText: '٠ = بێ سنوور • زۆرترین ${entry.maxValue}',
                     border: const OutlineInputBorder(),
                   ),
                 ),
@@ -442,7 +442,7 @@ class _OwnerPlanMarketControlScreenState
                       const SizedBox(height: 10),
                       const AppSectionHeader(
                         title: 'کۆنترۆڵی هەر مارکێت',
-                        subtitle: 'پلان + override ـی تایبەت',
+                        subtitle: 'پلان و سنووری تایبەت',
                       ),
                       const SizedBox(height: 10),
                       if (_markets.isEmpty)
