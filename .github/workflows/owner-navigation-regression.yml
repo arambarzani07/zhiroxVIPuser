@@ -6,6 +6,9 @@ on:
     paths:
       - 'lib/screens/auth/owner_dashboard.dart'
       - 'lib/utils/constants.dart'
+      - 'lib/screens/auth/login_screen.dart'
+      - 'lib/providers/auth_provider.dart'
+      - 'test/owner_login_boundary_test.dart'
       - 'lib/screens/auth/owner_permission_center_screen.dart'
       - 'lib/screens/auth/owner_entitlements_center_screen.dart'
       - 'lib/screens/auth/owner_market_permission_matrix_screen.dart'
@@ -48,6 +51,15 @@ jobs:
           PY
           python3 scripts/verify_owner_platform_boundary.py
           python3 scripts/verify_auto_update.py
+          python3 - <<'PY'
+          from pathlib import Path
+          login = Path('lib/screens/auth/login_screen.dart').read_text()
+          auth = Path('lib/providers/auth_provider.dart').read_text()
+          assert 'ZHIROX OWNER' in login and 'AppUpdateService.currentBuild' in login
+          assert 'RegisterCustomerScreen' not in login and 'InitialOwnerSetupScreen' not in login
+          assert 'throw ownerOnlyMessage' in auth and 'isOwnerAccount(updated)' in auth
+          print('Owner login identity and account guards verified')
+          PY
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

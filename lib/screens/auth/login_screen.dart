@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:zhirox/providers/auth_provider.dart';
 import 'package:zhirox/providers/theme_provider.dart';
-import 'package:zhirox/screens/auth/register_customer_screen.dart';
-import 'package:zhirox/screens/auth/initial_owner_setup_screen.dart';
+import 'package:zhirox/services/app_update_service.dart';
 import 'package:zhirox/utils/constants.dart';
 import 'package:zhirox/utils/helpers.dart';
 
@@ -30,6 +29,9 @@ class _LoginScreenState extends State<LoginScreen> {
   String _friendlyLoginError(Object error) {
     final raw = error.toString().toLowerCase();
     final original = error.toString();
+    if (original.contains('تەنها خاوەنی سیستەم')) {
+      return 'تەنها خاوەنی سیستەم دەتوانێت لەم ئەپە بچێتە ژوورەوە.';
+    }
     if (original.contains('چاوەڕێی پەسەندکردنی خاوەنی سیستەمە')) {
       return 'ئەم ئامێرە چاوەڕێی پەسەندکردنی خاوەنی سیستەمە.';
     }
@@ -69,20 +71,6 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       AppHelpers.showSnackBar(context, _friendlyLoginError(e), isError: true);
     }
-  }
-
-  void _openCustomerRegistration() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const RegisterCustomerScreen()),
-    );
-  }
-
-  void _openAdminRegistration() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const InitialOwnerSetupScreen()),
-    );
   }
 
   @override
@@ -149,7 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              'ژیرۆکس',
+                              'ZHIROX OWNER',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 27,
@@ -160,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 5),
                             Text(
-                              'سیستەمی بەڕێوەبردنی قەرز',
+                              'ناوەندی بەڕێوەبردنی خاوەنی سیستەم',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 13,
@@ -189,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'ئیمەیل و وشەی نهێنی هەژمارەکەت بنووسە.',
+                                    'ئیمەیل و وشەی نهێنی هەژماری خاوەنی سیستەم بنووسە.',
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       height: 1.5,
@@ -272,32 +260,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 14),
-                            OutlinedButton.icon(
-                              onPressed: auth.isLoading ? null : _openAdminRegistration,
-                              icon: const Icon(Icons.admin_panel_settings_outlined, size: 19),
-                              label: const Text(
-                                'دامەزراندنی یەکەم خاوەن',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.primary,
-                                minimumSize: const Size(double.infinity, 46),
-                                side: BorderSide(
-                                  color: AppColors.primary.withValues(alpha: 0.30),
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            TextButton(
-                              onPressed: auth.isLoading ? null : _openCustomerRegistration,
-                              child: const Text(
-                                'خۆتۆمارکردن وەک کڕیار',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'OWNER · Build ${AppUpdateService.currentBuild}',
+                              textAlign: TextAlign.center,
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(fontSize: 12, color: textSecondary),
                             ),
                           ],
                         ),
