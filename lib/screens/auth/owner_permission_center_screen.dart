@@ -41,7 +41,7 @@ class _OwnerPermissionCenterScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ناوەندی دەسەڵاتەکانی Owner'),
+        title: const Text('ناوەندی دەسەڵاتەکانی خاوەن'),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
@@ -122,7 +122,7 @@ class _OwnerPermissionCenterScreenState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '${catalog.count} دەسەڵاتی Owner',
+                                  '${catalog.count} دەسەڵاتی خاوەن',
                                   style: Theme.of(context)
                                       .textTheme
                                       .titleLarge
@@ -130,7 +130,7 @@ class _OwnerPermissionCenterScreenState
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${groups.length} گرووپ • catalog ـی live لە backend',
+                                  '${groups.length} گرووپ • لیستی نوێی دەسەڵاتەکان',
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodyMedium
@@ -151,18 +151,6 @@ class _OwnerPermissionCenterScreenState
                         'دەستگەیشتنی ڕاستەوخۆ بە قەرز، پارەدانەوە، پسوولە و تێبینی تایبەتی کڕیار لێرە نییە.',
                         style: TextStyle(height: 1.55),
                       ),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                const OwnerMarketPermissionMatrixScreen(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.rule_folder_rounded),
-                        label: const Text('جێبەجێکردنی دەسەڵات بەسەر مارکێتەکان'),
-                      ),
                     ],
                   ),
                 ),
@@ -182,7 +170,7 @@ class _OwnerPermissionCenterScreenState
                   textInputAction: TextInputAction.search,
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.search_rounded),
-                    hintText: 'گەڕان بە ناو، گرووپ یان permission key',
+                    hintText: 'گەڕان بە ناو، گرووپ یان کلیلی دەسەڵات',
                     border: OutlineInputBorder(),
                   ),
                   onChanged: (value) => setState(() => _query = value),
@@ -284,7 +272,7 @@ class _PermissionTile extends StatelessWidget {
                 if (permission.requiresReason)
                   const _TinyChip(label: 'هۆکار پێویستە'),
                 if (permission.requiresReauth)
-                  const _TinyChip(label: 'Re-auth'),
+                  const _TinyChip(label: 'پشتڕاستکردنەوەی ناسنامە'),
                 if (permission.requiresTypedConfirmation)
                   const _TinyChip(label: 'پشتڕاستکردنەوەی نووسراو'),
                 if (permission.requiresTwoPersonApproval)
