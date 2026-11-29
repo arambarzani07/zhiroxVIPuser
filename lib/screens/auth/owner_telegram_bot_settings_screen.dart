@@ -90,7 +90,7 @@ class _OwnerTelegramBotSettingsScreenState
           builder: (context) => AlertDialog(
             title: const Text('ناچالاککردنی بۆتی تێلەگرام'),
             content: const Text(
-              'دڵنیایت؟ Webhook دادەخرێت و Bot Token لە Vault دەسڕدرێتەوە.',
+              'دڵنیایت؟ بەستەری پەیوەندیی خۆکار دادەخرێت و کلیلی بۆت لە شوێنی پارێزراو دەسڕدرێتەوە.',
             ),
             actions: [
               TextButton(
@@ -135,7 +135,7 @@ class _OwnerTelegramBotSettingsScreenState
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'تەنها System Owner دەتوانێت ئەم ڕێکخستنە بگۆڕێت.',
+              'تەنها خاوەنی سیستەم دەتوانێت ئەم ڕێکخستنە بگۆڕێت.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -202,7 +202,7 @@ class _OwnerTelegramBotSettingsScreenState
                   Text('کلیلی بۆت', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 6),
                   Text(
-                    'Token تەنها لێرە دەنێردرێت بۆ backend. لە ئامێر هەڵناگیرێت و دوای پشتڕاستکردنەوە لە Supabase Vault پارێزراو دەبێت.',
+                    'کلیلی بۆت تەنها لێرە بۆ سەرڤەر دەنێردرێت. لە ئامێر هەڵناگیرێت و دوای پشتڕاستکردنەوە لە ناوەندی پاراستنی نهێنییەکانی Supabase هەڵدەگیرێت.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 14),
@@ -283,11 +283,11 @@ class _OwnerTelegramBotSettingsScreenState
                   child: const Icon(Icons.crisis_alert_rounded),
                 ),
                 title: const Text(
-                  'Critical Alerts',
+                  'ئاگادارییە گرنگەکان',
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 subtitle: const Text(
-                  'Attention، Failed، Dead-letter و Critical Risk',
+                  'کارە پێویست بە سەرنجەکان، شکست و مەترسییە گرنگەکان',
                 ),
                 trailing: const Icon(Icons.chevron_left_rounded),
                 onTap: () => Navigator.push(
@@ -307,7 +307,7 @@ class _OwnerTelegramBotSettingsScreenState
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'ئەم ڕێکخستنە سراسەرییە و تەنها System Owner دەستی پێ دەگات. Admin، Employee و Customer ناتوانن Bot Token ببینن یان بگۆڕن.',
+                      'ئەم ڕێکخستنە گشتییە و تەنها خاوەنی سیستەم دەستی پێ دەگات. بەڕێوەبەر، کارمەند و کڕیار ناتوانن کلیلی بۆت ببینن یان بگۆڕن.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.7),
                     ),
                   ),

@@ -375,7 +375,7 @@ class _OwnerMarketPermissionMatrixScreenState
               ),
               const SizedBox(height: 12),
               const Text(
-                'Inherit = یاسای گشتی • Allow = ڕێگەپێدان بۆ ئەم مارکێتە • Deny = قەدەغەکردن تەنها بۆ ئەم مارکێتە.',
+                'بە پێی بنەڕەت = یاسای گشتی • ڕێگەپێدان = بۆ ئەم مارکێتە • ڕێگەنەدان = قەدەغەکردن تەنها بۆ ئەم مارکێتە.',
                 style: TextStyle(height: 1.5),
               ),
               const SizedBox(height: 10),

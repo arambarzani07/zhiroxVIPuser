@@ -13,6 +13,9 @@ on:
       - 'lib/widgets/zhirox_shell.dart'
       - 'test/owner_navigation_rtl_test.dart'
       - '.github/workflows/owner-navigation-regression.yml'
+      - '.github/workflows/ios-unsigned-ipa.yml'
+      - 'scripts/resolve_owner_build.py'
+      - 'scripts/verify_auto_update.py'
 
 permissions:
   contents: read
@@ -43,6 +46,7 @@ jobs:
           print('21 unique destinations; four RTL tabs; single market permission and plan limit entry')
           PY
           python3 scripts/verify_owner_platform_boundary.py
+          python3 scripts/verify_auto_update.py
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

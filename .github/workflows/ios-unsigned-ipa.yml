@@ -55,31 +55,20 @@ jobs:
               ;;
           esac
 
-      - name: Align Owner build number with User
+      - name: Resolve monotonically increasing Owner build number
         if: github.ref_name == 'owner-source'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          rm -rf /tmp/zhirox-user-version
-          mkdir -p /tmp/zhirox-user-version
-          gh release download user-latest \
-            --pattern user-update.json \
-            --dir /tmp/zhirox-user-version \
-            --clobber
-          USER_BUILD_NUMBER="$(python3 - <<'PY'
-          import json
-          from pathlib import Path
-          manifest = json.loads(Path('/tmp/zhirox-user-version/user-update.json').read_text())
-          value = int(manifest['build_number'])
-          if value <= 0:
-              raise SystemExit('invalid user build number')
-          print(value)
-          PY
-          )"
-          echo "BUILD_NUMBER=${USER_BUILD_NUMBER}" >> "$GITHUB_ENV"
-          echo "Owner build number aligned to User: ${USER_BUILD_NUMBER}"
+          VERSION_DIR="$(mktemp -d)"
+          trap 'rm -rf "$VERSION_DIR"' EXIT
+          gh release download user-latest --pattern user-update.json --dir "$VERSION_DIR" --clobber
+          gh release download owner-latest --pattern owner-update.json --dir "$VERSION_DIR" --clobber
+          BUILD_NUMBER="$(python3 scripts/resolve_owner_build.py "$VERSION_DIR/user-update.json" "$VERSION_DIR/owner-update.json")"
+          echo "BUILD_NUMBER=${BUILD_NUMBER}" >> "$GITHUB_ENV"
+          echo "Resolved Owner build number: ${BUILD_NUMBER}"
 
       - name: Resolve User build number
         if: github.ref_name == 'user-source'

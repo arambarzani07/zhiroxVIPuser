@@ -102,7 +102,7 @@ class _OwnerPushDiagnosticsScreenState
 
     if (!isOwner) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Push Diagnostics')),
+        appBar: AppBar(title: const Text('پشکنینی ئاگادارییەکان')),
         body: const OwnerStatePanel.error(
           title: 'دەستگەیشتن ڕێگەپێنەدراوە',
           message: 'تەنها System Owner دەتوانێت دۆخی Push ببینێت.',
@@ -120,7 +120,7 @@ class _OwnerPushDiagnosticsScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Push Diagnostics'),
+        title: const Text('پشکنینی ئاگادارییەکان'),
         actions: [
           IconButton(
             tooltip: 'نوێکردنەوە',
@@ -182,7 +182,7 @@ class _OwnerPushDiagnosticsScreenState
                 children: [
                   _row(
                     context,
-                    title: 'Native platform',
+                    title: 'پلاتفۆرمی ئامێر',
                     value: supported ? (_state['platform']?.toString() ?? '—') : 'ناپشتیوانیکراو',
                     ok: supported,
                     icon: Icons.phone_iphone_rounded,
@@ -198,7 +198,7 @@ class _OwnerPushDiagnosticsScreenState
                   const Divider(height: 1),
                   _row(
                     context,
-                    title: 'مۆڵەتی Notification',
+                    title: 'مۆڵەتی ئاگادارکردنەوە',
                     value: permission ? 'ڕێگەپێدراوە' : 'ڕێگەپێنەدراوە',
                     ok: permission,
                     icon: Icons.verified_user_rounded,
@@ -206,7 +206,7 @@ class _OwnerPushDiagnosticsScreenState
                   const Divider(height: 1),
                   _row(
                     context,
-                    title: 'Owner identity',
+                    title: 'ناسنامەی خاوەن',
                     value: identityLinked ? 'پەیوەستە' : 'پەیوەست نییە',
                     ok: identityLinked,
                     icon: Icons.person_pin_circle_rounded,
@@ -214,7 +214,7 @@ class _OwnerPushDiagnosticsScreenState
                   const Divider(height: 1),
                   _row(
                     context,
-                    title: 'Push subscription',
+                    title: 'بەشداری لە ئاگادارکردنەوە',
                     value: subscriptionReady
                         ? (_state['subscription_hint']?.toString() ?? 'ئامادەیە')
                         : 'هێشتا دروست نەبووە',
@@ -256,7 +256,7 @@ class _OwnerPushDiagnosticsScreenState
               child: FilledButton.icon(
                 onPressed: _working ? null : _requestPermission,
                 icon: const Icon(Icons.notifications_active_rounded),
-                label: const Text('چالاککردنی مۆڵەتی Push'),
+                label: const Text('چالاککردنی مۆڵەتی ئاگادارکردنەوە'),
               ),
             ),
           ],
