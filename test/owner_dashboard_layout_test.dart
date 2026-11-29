@@ -29,7 +29,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('health-fixture'), findsOneWidget);
         expect(find.byType(DashboardAction), findsNothing);
-        const tabs = ['سەرەکی', 'مارکێتەکان', 'پاراستن', 'کۆنتڕۆڵ'];
+        const tabs = ['سەرەکی', 'مارکێتەکان', 'پاراستن', 'کۆنترۆڵ'];
         for (var i = 0; i < tabs.length - 1; i++) {
           expect(tester.getCenter(find.text(tabs[i])).dx,
               greaterThan(tester.getCenter(find.text(tabs[i + 1])).dx));
@@ -37,7 +37,7 @@ void main() {
         final sections = {
           'مارکێتەکان': ['بەڕێوەبەرانی مارکێت', 'پلان و تایبەتمەندی', 'مۆڵەتی هێنانەژوورەوە'],
           'پاراستن': ['دەسەڵاتەکانی خاوەن', 'ناوەندی پاراستن', 'پاشەکەوت و گەڕاندنەوە'],
-          'کۆنتڕۆڵ': ['ڕووداوەکان', 'بۆتی تێلەگرام', 'ڕێکخستنی ئەپ و هەژمار'],
+          'کۆنترۆڵ': ['ڕووداوەکان', 'بۆتی تێلەگرام', 'ڕێکخستنی ئەپ و هەژمار'],
         };
         for (final entry in sections.entries) {
           await tester.tap(find.text(entry.key).last);
