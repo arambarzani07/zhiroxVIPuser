@@ -87,8 +87,8 @@ class _OwnerTelegramDigestScreenState extends State<OwnerTelegramDigestScreen>
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('پچڕاندنی Telegramی Owner'),
-        content: const Text('Daily Owner Digest نامێنێت تا دووبارە Telegram پەیوەست بکەیت.'),
+        title: const Text('پچڕاندنی تێلەگرامی خاوەن'),
+        content: const Text('پوختەی ڕۆژانە ناگات تا دووبارە تێلەگرام پەیوەست بکەیت.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('نەخێر')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('بەڵێ')),
@@ -115,7 +115,7 @@ class _OwnerTelegramDigestScreenState extends State<OwnerTelegramDigestScreen>
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Daily Owner Digest')),
+      appBar: AppBar(title: const Text('پوختەی ڕۆژانەی خاوەن')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -129,7 +129,7 @@ class _OwnerTelegramDigestScreenState extends State<OwnerTelegramDigestScreen>
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(connected ? 'Telegramی Owner پەیوەستە' : 'Telegramی Owner پەیوەست نییە', style: const TextStyle(fontWeight: FontWeight.w900)),
+                    Text(connected ? 'تێلەگرامی خاوەن پەیوەستە' : 'تێلەگرامی خاوەن پەیوەست نییە', style: const TextStyle(fontWeight: FontWeight.w900)),
                     if (connected) Text([if ((status?.telegramUsername ?? '').isNotEmpty) '@${status!.telegramUsername}', if ((status?.chatHint ?? '').isNotEmpty) status!.chatHint!].join(' • '), style: Theme.of(context).textTheme.bodySmall),
                   ])),
                   IconButton(onPressed: _loading || _working ? null : _refresh, icon: const Icon(Icons.refresh_rounded)),
@@ -145,7 +145,7 @@ class _OwnerTelegramDigestScreenState extends State<OwnerTelegramDigestScreen>
                 if (_working) ...[const SizedBox(height: 12), const LinearProgressIndicator()],
                 const SizedBox(height: 16),
                 if (!connected)
-                  SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: !configured || _working ? null : _connect, icon: const Icon(Icons.telegram_rounded), label: const Text('پەیوەستکردنی Telegramی Owner'))),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: !configured || _working ? null : _connect, icon: const Icon(Icons.telegram_rounded), label: const Text('پەیوەستکردنی تێلەگرامی خاوەن'))),
                 if (connected) ...[
                   SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _working ? null : _test, icon: const Icon(Icons.send_rounded), label: const Text('تاقیکردنەوەی پەیوەندی'))),
                   const SizedBox(height: 8),
