@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:zhirox/screens/auth/owner_market_permission_matrix_screen.dart';
 import 'package:zhirox/services/owner_permission_service.dart';
 import 'package:zhirox/utils/constants.dart';
+import 'package:zhirox/utils/helpers.dart';
 import 'package:zhirox/widgets/app_design.dart';
 
 class OwnerPermissionCenterScreen extends StatefulWidget {
-  const OwnerPermissionCenterScreen({super.key});
+  const OwnerPermissionCenterScreen({super.key, this.loadCatalog = OwnerPermissionService.fetchCatalog});
+
+  final Future<OwnerPermissionCatalog> Function() loadCatalog;
 
   @override
   State<OwnerPermissionCenterScreen> createState() =>
@@ -25,12 +28,12 @@ class _OwnerPermissionCenterScreenState
 
   void _reload() {
     setState(() {
-      _future = OwnerPermissionService.fetchCatalog();
+      _future = widget.loadCatalog();
     });
   }
 
   Future<void> _refresh() async {
-    final future = OwnerPermissionService.fetchCatalog();
+    final future = widget.loadCatalog();
     setState(() {
       _future = future;
     });
@@ -63,7 +66,7 @@ class _OwnerPermissionCenterScreenState
 
           if (snapshot.hasError) {
             return _ErrorState(
-              message: snapshot.error.toString(),
+              message: AppHelpers.backendErrorMessage(snapshot.error!, fallback: 'نەتوانرا دەسەڵاتەکان باربکرێن.'),
               onRetry: _reload,
             );
           }
@@ -192,6 +195,7 @@ class _OwnerPermissionCenterScreenState
                       child: _PermissionGroup(
                         title: entry.key,
                         permissions: entry.value,
+                        searching: _query.trim().isNotEmpty,
                       ),
                     ),
                   ),
@@ -208,8 +212,10 @@ class _PermissionGroup extends StatelessWidget {
   const _PermissionGroup({
     required this.title,
     required this.permissions,
+    required this.searching,
   });
 
+  final bool searching;
   final String title;
   final List<OwnerPermissionCatalogEntry> permissions;
 
@@ -218,7 +224,8 @@ class _PermissionGroup extends StatelessWidget {
     return AppSurface(
       padding: EdgeInsets.zero,
       child: ExpansionTile(
-        initiallyExpanded: false,
+        key: ValueKey('$title-$searching'),
+        initiallyExpanded: searching,
         tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         childrenPadding: const EdgeInsets.only(bottom: 8),
         title: Text(
@@ -244,54 +251,54 @@ class _PermissionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    final scheme = Theme.of(context).colorScheme;
+    return ExpansionTile(
+      key: ValueKey(permission.key),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
       leading: _RiskBadge(level: permission.riskLevel),
       title: Text(
         permission.label,
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              permission.key,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontFamily: 'monospace',
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final scope in permission.scopes)
-                  _TinyChip(label: _scopeLabel(scope)),
-                if (permission.requiresReason)
-                  const _TinyChip(label: 'هۆکار پێویستە'),
-                if (permission.requiresReauth)
-                  const _TinyChip(label: 'پشتڕاستکردنەوەی ناسنامە'),
-                if (permission.requiresTypedConfirmation)
-                  const _TinyChip(label: 'پشتڕاستکردنەوەی نووسراو'),
-                if (permission.requiresTwoPersonApproval)
-                  const _TinyChip(label: 'دوو-کەس پەسەند'),
-              ],
-            ),
-          ],
+      subtitle: Text(
+        permission.scopes.contains('platform')
+            ? (permission.allowedPlatform ? 'ڕێگەپێدراوە' : 'ڕێگەپێنەدراوە')
+            : 'دەسەڵاتی مارکێت یان بەڕێوەبەر',
+        style: TextStyle(
+          color: permission.scopes.contains('platform') && !permission.allowedPlatform
+              ? scheme.error : scheme.onSurfaceVariant,
         ),
       ),
-      trailing: permission.scopes.contains('platform')
-          ? Icon(
-              permission.allowedPlatform
-                  ? Icons.verified_user_rounded
-                  : Icons.lock_outline_rounded,
-              color: permission.allowedPlatform
-                  ? Colors.green
-                  : Theme.of(context).colorScheme.error,
-            )
-          : null,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('کلیلی دەسەڵات', style: Theme.of(context).textTheme.labelSmall),
+              SelectableText(permission.key, textDirection: TextDirection.ltr,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final scope in permission.scopes)
+                    _TinyChip(label: _scopeLabel(scope)),
+                  if (permission.requiresReason)
+                    const _TinyChip(label: 'هۆکار پێویستە'),
+                  if (permission.requiresReauth)
+                    const _TinyChip(label: 'پشتڕاستکردنەوەی ناسنامە'),
+                  if (permission.requiresTypedConfirmation)
+                    const _TinyChip(label: 'پشتڕاستکردنەوەی نووسراو'),
+                  if (permission.requiresTwoPersonApproval)
+                    const _TinyChip(label: 'پەسەندی دوو کەس'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -365,7 +372,7 @@ class _RiskSummary extends StatelessWidget {
         color: color.withValues(alpha: 0.10),
       ),
       child: Text(
-        'Risk $level • $count',
+        'مەترسی $level • $count',
         style: TextStyle(color: color, fontWeight: FontWeight.w800),
       ),
     );
