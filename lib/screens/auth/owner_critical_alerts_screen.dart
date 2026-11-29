@@ -154,7 +154,7 @@ class _OwnerCriticalAlertsScreenState extends State<OwnerCriticalAlertsScreen> {
 
     if (!isOwner) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Critical Alerts')),
+        appBar: AppBar(title: const Text('ئاگادارییە گرنگەکان')),
         body: const OwnerStatePanel.error(
           title: 'دەستگەیشتن ڕێگەپێنەدراوە',
           message: 'تەنها System Owner دەتوانێت ئەم ئاگادارکردنەوانە ببینێت.',
@@ -169,10 +169,10 @@ class _OwnerCriticalAlertsScreenState extends State<OwnerCriticalAlertsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Critical Alerts'),
+        title: const Text('ئاگادارییە گرنگەکان'),
         actions: [
           IconButton(
-            tooltip: 'Push Diagnostics',
+            tooltip: 'پشکنینی ئاگادارییەکان',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const OwnerPushDiagnosticsScreen(),
@@ -195,7 +195,7 @@ class _OwnerCriticalAlertsScreenState extends State<OwnerCriticalAlertsScreen> {
           children: [
             const AppSectionHeader(
               title: 'ئاگادارکردنەوە گرنگەکان',
-              subtitle: 'AutoPilot Attention، Dead-letter، Failed و Critical Risk',
+              subtitle: 'کارە پێویست بە سەرنجەکان، شکست و مەترسییە گرنگەکان',
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),
