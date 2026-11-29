@@ -244,17 +244,17 @@ class _OwnerAutoPilotControlCenterScreenState
             children: [
               _infoChip(
                 context,
-                'AutoPilot ON: ${_number(overview['autopilot_enabled'])}',
+                'بەڕێوەبردنی خۆکار چالاک: ${_number(overview['autopilot_enabled'])}',
                 Icons.auto_awesome_rounded,
               ),
               _infoChip(
                 context,
-                'Telegram: ${_number(overview['telegram_linked_customers'])}',
+                'تێلەگرام: ${_number(overview['telegram_linked_customers'])}',
                 Icons.telegram_rounded,
               ),
               _infoChip(
                 context,
-                'Risk: ${_number(overview['risk_total'])}',
+                'مەترسی: ${_number(overview['risk_total'])}',
                 Icons.shield_outlined,
               ),
             ],
@@ -422,27 +422,27 @@ class _OwnerAutoPilotControlCenterScreenState
             children: [
               _infoChip(
                 context,
-                'Telegram ${_number(telegram['linked_customers'])}',
+                 'تێلەگرام ${_number(telegram['linked_customers'])}',
                 Icons.telegram_rounded,
               ),
               _infoChip(
                 context,
-                'Receipt/24h ${_number(receipts['sent_24h'])}',
+                'پسووڵە/24 کاتژمێر ${_number(receipts['sent_24h'])}',
                 Icons.receipt_long_rounded,
               ),
               _infoChip(
                 context,
-                'Statement/30d ${_number(statements['completed_30d'])}',
+                'کەشفی حیساب/30 ڕۆژ ${_number(statements['completed_30d'])}',
                 Icons.description_outlined,
               ),
               _infoChip(
                 context,
-                'Notify/24h ${_number(notifications['completed_24h'])}',
+                'ئاگاداری/24 کاتژمێر ${_number(notifications['completed_24h'])}',
                 Icons.notifications_active_outlined,
               ),
               _infoChip(
                 context,
-                'Risk ${_number(risk['total'])} • H ${_number(risk['high'])} • C ${_number(risk['critical'])}',
+                'مەترسی ${_number(risk['total'])} • بەرز ${_number(risk['high'])} • زۆر گرنگ ${_number(risk['critical'])}',
                 Icons.shield_outlined,
               ),
             ],
