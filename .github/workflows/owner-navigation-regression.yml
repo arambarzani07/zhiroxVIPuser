@@ -5,6 +5,7 @@ on:
     branches: [owner-source]
     paths:
       - 'lib/screens/auth/owner_dashboard.dart'
+      - 'lib/utils/constants.dart'
       - 'lib/screens/auth/owner_permission_center_screen.dart'
       - 'lib/screens/auth/owner_entitlements_center_screen.dart'
       - 'lib/screens/auth/owner_market_permission_matrix_screen.dart'
