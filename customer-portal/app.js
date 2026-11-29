@@ -599,17 +599,22 @@ function renderFilteredTransactions() {
 
 function mergeLoadedRows(rows, append) {
   const incoming = Array.isArray(rows) ? rows : [];
-  if (!append) {
-    loadedRows = incoming.slice();
-    return;
+  // Deduplicate identified source events on every page, including the first.
+  // Do not collapse unidentified events into a single synthetic identity.
+  const merged = [];
+  const positions = new Map();
+  for (const item of [...(append ? loadedRows : []), ...incoming]) {
+    if (!item || typeof item !== 'object') continue;
+    const id = item.id == null ? '' : String(item.id).trim();
+    const key = id ? JSON.stringify([item.kind || '', id]) : null;
+    if (key !== null && positions.has(key)) {
+      merged[positions.get(key)] = item;
+    } else {
+      if (key !== null) positions.set(key, merged.length);
+      merged.push(item);
+    }
   }
-  const byKey = new Map(
-    loadedRows.map((item) => [`${item.kind || ''}:${item.id || ''}`, item]),
-  );
-  for (const item of incoming) {
-    byKey.set(`${item.kind || ''}:${item.id || ''}`, item);
-  }
-  loadedRows = [...byKey.values()];
+  loadedRows = merged;
 }
 
 function transactionKindLabel(item){return item.kind==='payment'?(item.payment_scope==='general'?'پارەدانەوەی گشتی':'پارەدانەوەی مامەڵە'):'قەرز'}
