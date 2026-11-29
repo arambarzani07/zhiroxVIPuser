@@ -1,0 +1,53 @@
+name: Owner navigation regression
+
+on:
+  pull_request:
+    branches: [owner-source]
+    paths:
+      - 'lib/screens/auth/owner_dashboard.dart'
+      - 'lib/screens/auth/owner_permission_center_screen.dart'
+      - 'lib/screens/auth/owner_entitlements_center_screen.dart'
+      - 'lib/screens/auth/owner_market_permission_matrix_screen.dart'
+      - 'test/owner_dashboard_layout_test.dart'
+      - 'test/owner_permission_catalog_layout_test.dart'
+      - 'lib/widgets/zhirox_shell.dart'
+      - 'test/owner_navigation_rtl_test.dart'
+      - '.github/workflows/owner-navigation-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify unique owner routes and privacy boundary
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          dashboard = Path('lib/screens/auth/owner_dashboard.dart').read_text()
+          permissions = Path('lib/screens/auth/owner_permission_center_screen.dart').read_text()
+          expected = '''OwnerPlatformCenterScreen OwnerEntitlementsCenterScreen OwnerPermissionCenterScreen OwnerSubscriptionCenterScreen OwnerSupportCenterScreen OwnerSecurityCenterScreen OwnerRecoveryDeviceCenterScreen OwnerBackupResilienceCenterScreen OwnerHealthCenterScreen OwnerReadinessCenterScreen OwnerIncidentCenterScreen OwnerInfrastructureCenterScreen OwnerOperationsCenterScreen OwnerAutoPilotControlCenterScreen OwnerTelegramBotSettingsScreen OwnerDomainCenterScreen OwnerPolicyComplianceCenterScreen OwnerBrandingCenterScreen ImportPermissionScreen AdminManagementScreen UpdateControlScreen'''.split()
+          for route in expected:
+              assert len(re.findall(r'const '+route+r'\(', dashboard)) == 1, route
+          assert dashboard.count('ZhiroxDestination(') == 4
+          assert dashboard.count('TextDirection.rtl') >= 2
+          assert permissions.count('const OwnerMarketPermissionMatrixScreen(') == 1
+          entitlements = Path('lib/screens/auth/owner_entitlements_center_screen.dart').read_text()
+          matrix = Path('lib/screens/auth/owner_market_permission_matrix_screen.dart').read_text()
+          assert 'OwnerMarketPermissionMatrixScreen(' not in entitlements
+          assert matrix.count('const OwnerPlanMarketControlScreen(') == 1
+          print('21 unique destinations; four RTL tabs; single market permission and plan limit entry')
+          PY
+          python3 scripts/verify_owner_platform_boundary.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.7'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

@@ -210,18 +210,6 @@ class _OwnerMarketPermissionMatrixScreenState
         title: const Text('دەسەڵات بەپێی مارکێت'),
         actions: [
           IconButton(
-            tooltip: 'پلان و سنوور',
-            onPressed: _saving
-                ? null
-                : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const OwnerPlanMarketControlScreen(),
-                      ),
-                    ),
-            icon: const Icon(Icons.layers_rounded),
-          ),
-          IconButton(
             tooltip: 'نوێکردنەوە',
             onPressed: _loadingMatrix || _selectedMarketId == null
                 ? null
@@ -397,15 +385,15 @@ class _OwnerMarketPermissionMatrixScreenState
                 children: [
                   OutlinedButton(
                     onPressed: _saving ? null : () => _setAllEditable('inherit'),
-                    child: const Text('هەمووی Inherit'),
+                    child: const Text('هەمووی بە پێی بنەڕەت'),
                   ),
                   OutlinedButton(
                     onPressed: _saving ? null : () => _setAllEditable('allow'),
-                    child: const Text('Allow هەموو'),
+                    child: const Text('ڕێگەدان بە هەموو'),
                   ),
                   OutlinedButton(
                     onPressed: _saving ? null : () => _setAllEditable('deny'),
-                    child: const Text('Deny هەموو'),
+                    child: const Text('ڕێگەنەدان بە هەموو'),
                   ),
                 ],
               ),
@@ -417,7 +405,7 @@ class _OwnerMarketPermissionMatrixScreenState
           textInputAction: TextInputAction.search,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search_rounded),
-            hintText: 'گەڕان بە ناو یان permission key',
+            hintText: 'گەڕان بە ناو یان کلیلی دەسەڵات',
             border: OutlineInputBorder(),
           ),
           onChanged: (value) => setState(() => _query = value),
@@ -427,7 +415,7 @@ class _OwnerMarketPermissionMatrixScreenState
           value: _editableOnly,
           onChanged: (value) => setState(() => _editableOnly = value),
           title: const Text('تەنها دەسەڵاتەکانی مارکێت پیشان بدە'),
-          subtitle: const Text('platform-only ـەکان قوفڵن'),
+          subtitle: const Text('دەسەڵاتە تایبەتەکانی پلاتفۆرم قوفڵن'),
         ),
         if (filtered.isEmpty)
           const AppSurface(
@@ -537,9 +525,9 @@ class _PermissionTile extends StatelessWidget {
                     }
                   : null,
               items: const [
-                DropdownMenuItem(value: 'inherit', child: Text('Inherit')),
-                DropdownMenuItem(value: 'allow', child: Text('Allow')),
-                DropdownMenuItem(value: 'deny', child: Text('Deny')),
+                DropdownMenuItem(value: 'inherit', child: Text('بە پێی بنەڕەت')),
+                DropdownMenuItem(value: 'allow', child: Text('ڕێگەپێدراو')),
+                DropdownMenuItem(value: 'deny', child: Text('ڕێگەپێنەدراو')),
               ],
             )
           : const Chip(label: Text('پلاتفۆرم')),

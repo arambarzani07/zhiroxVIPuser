@@ -17,44 +17,44 @@ void main() {
           MaterialApp(
             theme: dark ? AppDesign.ownerDarkTheme : AppDesign.ownerLightTheme,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: const TextScaler.linear(2)),
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: child!,
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2),
               ),
+              child: child!,
             ),
-            home: const OwnerDashboard(),
+            home: const OwnerDashboard(home: Center(child: Text('health-fixture'))),
           ),
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('ناوەندی خاوەن'), findsOneWidget);
+        expect(find.text('health-fixture'), findsOneWidget);
         expect(find.byType(DashboardAction), findsNothing);
-        expect(find.text('مارکێتەکان'), findsOneWidget);
-        expect(find.text('کۆنترۆڵی وەشان'), findsNothing);
-        final group = find.text('پاراستن و بەردەوامی');
-        await tester.scrollUntilVisible(
-          group,
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await Scrollable.ensureVisible(tester.element(group), alignment: 0.3);
+        const tabs = ['سەرەکی', 'مارکێتەکان', 'پاراستن', 'کۆنترۆڵ'];
+        for (var i = 0; i < tabs.length - 1; i++) {
+          expect(tester.getCenter(find.text(tabs[i])).dx,
+              greaterThan(tester.getCenter(find.text(tabs[i + 1])).dx));
+        }
+        final sections = {
+          'مارکێتەکان': ['بەڕێوەبەرانی مارکێت', 'پلان و تایبەتمەندی', 'مۆڵەتی هێنانەژوورەوە'],
+          'پاراستن': ['دەسەڵاتەکانی خاوەن', 'ناوەندی پاراستن', 'پاشەکەوت و گەڕاندنەوە'],
+          'کۆنترۆڵ': ['ڕووداوەکان', 'بۆتی تێلەگرام', 'ڕێکخستنی ئەپ و هەژمار'],
+        };
+        for (final entry in sections.entries) {
+          await tester.tap(find.text(entry.key).last);
+          await tester.pumpAndSettle();
+          for (final label in entry.value) {
+            final target = find.text(label);
+            await tester.scrollUntilVisible(target, 180,
+                scrollable: find.byType(Scrollable).first);
+            expect(target, findsOneWidget);
+            expect(tester.takeException(), isNull);
+          }
+        }
+        await tester.tap(find.text('سەرەکی'));
         await tester.pumpAndSettle();
-        await tester.tap(group);
-        await tester.pumpAndSettle();
-        final security = find.text('ناوەندی پاراستن');
-        await tester.scrollUntilVisible(
-          security,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(security, findsOneWidget);
-        expect(find.text('پاراستن'), findsNothing);
+        expect(find.text('health-fixture'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
   }
 }
-
