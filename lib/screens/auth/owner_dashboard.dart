@@ -29,7 +29,10 @@ import 'package:zhirox/widgets/dashboard_design.dart';
 import 'package:zhirox/widgets/zhirox_shell.dart';
 
 class OwnerDashboard extends StatefulWidget {
-  const OwnerDashboard({super.key});
+  const OwnerDashboard({super.key, this.home = const OwnerHealthCenterScreen()});
+
+  // Allows deterministic layout tests without live backend requests.
+  final Widget home;
 
   @override
   State<OwnerDashboard> createState() => _OwnerDashboardState();
@@ -55,7 +58,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
         index: _currentIndex,
         onSelected: _select,
         pages: [
-          const OwnerHealthCenterScreen(),
+          widget.home,
           _visited.contains(1) ? const _OwnerDirectory(section: 1) : const SizedBox.shrink(),
           _visited.contains(2) ? const _OwnerDirectory(section: 2) : const SizedBox.shrink(),
           _visited.contains(3) ? const _OwnerDirectory(section: 3) : const SizedBox.shrink(),
