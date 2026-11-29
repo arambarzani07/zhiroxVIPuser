@@ -25,7 +25,13 @@ class AuthProvider extends ChangeNotifier {
   Timer? _deviceAuthorizationTimer;
 
   RecordModel? get user => _user;
-  bool get isLoggedIn => _user != null;
+  bool get isLoggedIn => _user?.getBoolValue('is_system_owner') ?? false;
+
+  static const String ownerOnlyMessage =
+      'تەنها خاوەنی سیستەم دەتوانێت لەم ئەپە بچێتە ژوورەوە.';
+
+  static bool isOwnerAccount(RecordModel? profile) =>
+      profile?.getBoolValue('is_system_owner') ?? false;
   bool get isLoading => _isLoading;
   bool get isInitializing => _isInitializing;
   String get userRole => _user?.getStringValue('role') ?? '';
@@ -132,7 +138,7 @@ class AuthProvider extends ChangeNotifier {
         final active = updated.getBoolValue('active');
         final approved = updated.getBoolValue('approved');
 
-        if (!active || (role == 'customer' && !approved)) {
+        if (!isOwnerAccount(updated) || !active || (role == 'customer' && !approved)) {
           wasDeactivated = true;
           await logout();
           return;
@@ -242,6 +248,10 @@ class AuthProvider extends ChangeNotifier {
     final current = _user;
     if (current == null) return;
     _user = await PBService.getUser(current.id);
+    if (!isOwnerAccount(_user)) {
+      await logout();
+      return;
+    }
     if (!_disposed) notifyListeners();
   }
 
@@ -259,6 +269,11 @@ class AuthProvider extends ChangeNotifier {
       // Remain behind the startup gate until all online checks succeed.
       // A timeout must not destroy the saved session or expose an unchecked user.
       _user = await deadline.run(PBService.getUser(authUser.id));
+      if (!isOwnerAccount(_user)) {
+        _user = null;
+        await deadline.run(PBService.logout());
+        return;
+      }
       await deadline.run(_validateSubscription());
       await deadline.run(_enforceAdminDeviceAuthorization());
       if (_disposed) return;
@@ -280,6 +295,10 @@ class AuthProvider extends ChangeNotifier {
     if (current == null) return;
     try {
       _user = await PBService.getUser(current.id);
+      if (!isOwnerAccount(_user)) {
+        await logout();
+        return;
+      }
       await _validateSubscription();
       await _enforceAdminDeviceAuthorization();
       if (!_disposed) notifyListeners();
@@ -338,6 +357,7 @@ class AuthProvider extends ChangeNotifier {
       await _checkLockout();
       try {
         _user = await PBService.login(phone, password);
+        if (!isOwnerAccount(_user)) throw ownerOnlyMessage;
         await _validateSubscription();
         await _enforceAdminDeviceAuthorization();
       } catch (e) {
