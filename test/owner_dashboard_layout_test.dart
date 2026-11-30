@@ -15,7 +15,7 @@ void main() {
         home: const OwnerDashboard(),
       ));
       await tester.pumpAndSettle();
-      final tabs = ['سەرەکی', 'چاودێری', 'فرمان', 'ڕێکخستن'];
+      const tabs = ['سەرەکی', 'چاودێری', 'فرمان', 'ڕێکخستن'];
       for (var i = 0; i < tabs.length - 1; i++) {
         expect(tester.getCenter(find.text(tabs[i])).dx,
             greaterThan(tester.getCenter(find.text(tabs[i + 1])).dx));
@@ -24,7 +24,10 @@ void main() {
         final row = find.byKey(ValueKey('owner-row-$id'));
         await tester.scrollUntilVisible(row, 120, scrollable: find.byType(Scrollable).first);
         final icon = tester.getCenter(find.byKey(ValueKey('owner-icon-$id'))).dx;
-        final label = tester.getCenter(find.byKey(ValueKey('owner-label-$id'))).dx;
+        final textFinder = find.byKey(ValueKey('owner-label-$id'));
+        final label = tester.getCenter(textFinder).dx;
+        expect(tester.widget<Text>(textFinder).textAlign, TextAlign.right);
+        expect(Directionality.of(tester.element(textFinder)), TextDirection.rtl);
         final chevron = tester.getCenter(find.byKey(ValueKey('owner-chevron-$id'))).dx;
         expect(icon, greaterThan(label));
         expect(label, greaterThan(chevron));
