@@ -2,59 +2,72 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zhirox/screens/auth/owner_dashboard.dart';
 import 'package:zhirox/widgets/app_design.dart';
-import 'package:zhirox/widgets/dashboard_design.dart';
 
 void main() {
   for (final dark in [false, true]) {
-    testWidgets(
-      'owner groups remain reachable with large Kurdish text ($dark)',
-      (tester) async {
-        tester.view.physicalSize = const Size(320, 900);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: dark ? AppDesign.ownerDarkTheme : AppDesign.ownerLightTheme,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: const TextScaler.linear(2),
-              ),
-              child: child!,
-            ),
-            home: const OwnerDashboard(home: Center(child: Text('health-fixture'))),
-          ),
-        );
-        await tester.pumpAndSettle();
+    testWidgets('Owner home mirrors every row and tab ($dark)', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? AppDesign.ownerDarkTheme : AppDesign.ownerLightTheme,
+        home: const OwnerDashboard(),
+      ));
+      await tester.pumpAndSettle();
+      final tabs = ['سەرەکی', 'چاودێری', 'فرمان', 'ڕێکخستن'];
+      for (var i = 0; i < tabs.length - 1; i++) {
+        expect(tester.getCenter(find.text(tabs[i])).dx,
+            greaterThan(tester.getCenter(find.text(tabs[i + 1])).dx));
+      }
+      for (final id in ['monitor', 'markets', 'accounts', 'security', 'commands', 'database', 'automation', 'update']) {
+        final row = find.byKey(ValueKey('owner-row-$id'));
+        await tester.scrollUntilVisible(row, 120, scrollable: find.byType(Scrollable).first);
+        final icon = tester.getCenter(find.byKey(ValueKey('owner-icon-$id'))).dx;
+        final label = tester.getCenter(find.byKey(ValueKey('owner-label-$id'))).dx;
+        final chevron = tester.getCenter(find.byKey(ValueKey('owner-chevron-$id'))).dx;
+        expect(icon, greaterThan(label));
+        expect(label, greaterThan(chevron));
         expect(tester.takeException(), isNull);
-        expect(find.text('health-fixture'), findsOneWidget);
-        expect(find.byType(DashboardAction), findsNothing);
-        const tabs = ['سەرەکی', 'مارکێتەکان', 'پاراستن', 'کۆنترۆڵ'];
-        for (var i = 0; i < tabs.length - 1; i++) {
-          expect(tester.getCenter(find.text(tabs[i])).dx,
-              greaterThan(tester.getCenter(find.text(tabs[i + 1])).dx));
-        }
-        final sections = {
-          'مارکێتەکان': ['بەڕێوەبەرانی مارکێت', 'پلان و تایبەتمەندی', 'مۆڵەتی هێنانەژوورەوە'],
-          'پاراستن': ['دەسەڵاتەکانی خاوەن', 'ناوەندی پاراستن', 'پاشەکەوت و گەڕاندنەوە'],
-          'کۆنترۆڵ': ['ڕووداوەکان', 'بۆتی تێلەگرام', 'ڕێکخستنی ئەپ و هەژمار'],
-        };
-        for (final entry in sections.entries) {
-          await tester.tap(find.text(entry.key).last);
-          await tester.pumpAndSettle();
-          for (final label in entry.value) {
-            final target = find.text(label);
-            await tester.scrollUntilVisible(target, 180,
-                scrollable: find.byType(Scrollable).first);
-            expect(target, findsOneWidget);
-            expect(tester.takeException(), isNull);
-          }
-        }
-        await tester.tap(find.text('سەرەکی'));
-        await tester.pumpAndSettle();
-        expect(find.text('health-fixture'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      },
-    );
+      }
+      await tester.tap(find.text('چاودێری'));
+      await tester.pumpAndSettle();
+      expect(find.text('تەندروستی و تۆماری سیستەم'), findsOneWidget);
+      expect(find.text('ژێرخانی سیستەم'), findsOneWidget);
+      await tester.tap(find.text('فرمان'));
+      await tester.pumpAndSettle();
+      expect(find.text('ڕووداوەکان'), findsOneWidget);
+      expect(find.text('بەڕێوەبردنی کردارەکان'), findsOneWidget);
+      await tester.tap(find.text('سەرەکی'));
+      await tester.pumpAndSettle();
+      final markets = find.byKey(const ValueKey('owner-row-markets'));
+      await tester.scrollUntilVisible(markets, -120, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(markets);
+      await tester.tap(markets);
+      await tester.pumpAndSettle();
+      expect(find.text('بەڕێوەبەرانی مارکێت'), findsOneWidget);
+      expect(find.text('پلان و تایبەتمەندی'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Owner home remains scrollable with large Kurdish text ($dark)', (tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? AppDesign.ownerDarkTheme : AppDesign.ownerLightTheme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const OwnerDashboard(),
+      ));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const ValueKey('owner-row-update')), 180,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('نوێکردنەوەی سیستەم'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
 }
