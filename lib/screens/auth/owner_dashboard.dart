@@ -59,8 +59,8 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       onSelected: _select,
       pages: [
         widget.home ?? _CommandHome(onSelect: _select),
-        _visited.contains(1) ? _OwnerDirectory(title: 'چاودێری', entries: _monitoring) : const SizedBox.shrink(),
-        _visited.contains(2) ? _OwnerDirectory(title: 'فرماندەیی', entries: _commands) : const SizedBox.shrink(),
+        _visited.contains(1) ? const _OwnerDirectory(title: 'چاودێری', entries: _monitoring) : const SizedBox.shrink(),
+        _visited.contains(2) ? const _OwnerDirectory(title: 'فرماندەیی', entries: _commands) : const SizedBox.shrink(),
         _visited.contains(3) ? const _OwnerSettings() : const SizedBox.shrink(),
       ],
       destinations: const [
@@ -80,39 +80,39 @@ class _OwnerEntry {
   final Widget page;
 }
 
-final _monitoring = [
-  _OwnerEntry('تەندروستی و تۆماری سیستەم', Icons.monitor_heart_outlined, const OwnerHealthCenterScreen()),
-  _OwnerEntry('ژێرخانی سیستەم', Icons.dns_outlined, const OwnerInfrastructureCenterScreen()),
-  _OwnerEntry('دۆمەین و پاراستنی پەیوەندی', Icons.language_rounded, const OwnerDomainCenterScreen()),
+const _monitoring = [
+  _OwnerEntry('تەندروستی و تۆماری سیستەم', Icons.monitor_heart_outlined, OwnerHealthCenterScreen()),
+  _OwnerEntry('ژێرخانی سیستەم', Icons.dns_outlined, OwnerInfrastructureCenterScreen()),
+  _OwnerEntry('دۆمەین و پاراستنی پەیوەندی', Icons.language_rounded, OwnerDomainCenterScreen()),
 ];
-final _markets = [
-  _OwnerEntry('بەڕێوەبەرانی مارکێت', Icons.storefront_rounded, const AdminManagementScreen()),
-  _OwnerEntry('کۆنترۆڵی پلاتفۆرم', Icons.admin_panel_settings_outlined, const OwnerPlatformCenterScreen()),
-  _OwnerEntry('پلان و تایبەتمەندی', Icons.workspace_premium_outlined, const OwnerEntitlementsCenterScreen()),
-  _OwnerEntry('بەشداری و پارەدان', Icons.credit_card_rounded, const OwnerSubscriptionCenterScreen()),
-  _OwnerEntry('ئامادەیی مارکێتەکان', Icons.fact_check_outlined, const OwnerReadinessCenterScreen()),
-  _OwnerEntry('پشتیوانی', Icons.support_agent_rounded, const OwnerSupportCenterScreen()),
-  _OwnerEntry('ناسنامە و ڕووکار', Icons.palette_outlined, const OwnerBrandingCenterScreen()),
-  _OwnerEntry('مۆڵەتی هێنانەژوورەوە', Icons.move_to_inbox_rounded, const ImportPermissionScreen()),
+const _markets = [
+  _OwnerEntry('بەڕێوەبەرانی مارکێت', Icons.storefront_rounded, AdminManagementScreen()),
+  _OwnerEntry('کۆنترۆڵی پلاتفۆرم', Icons.admin_panel_settings_outlined, OwnerPlatformCenterScreen()),
+  _OwnerEntry('پلان و تایبەتمەندی', Icons.workspace_premium_outlined, OwnerEntitlementsCenterScreen()),
+  _OwnerEntry('بەشداری و پارەدان', Icons.credit_card_rounded, OwnerSubscriptionCenterScreen()),
+  _OwnerEntry('ئامادەیی مارکێتەکان', Icons.fact_check_outlined, OwnerReadinessCenterScreen()),
+  _OwnerEntry('پشتیوانی', Icons.support_agent_rounded, OwnerSupportCenterScreen()),
+  _OwnerEntry('ناسنامە و ڕووکار', Icons.palette_outlined, OwnerBrandingCenterScreen()),
+  _OwnerEntry('مۆڵەتی هێنانەژوورەوە', Icons.move_to_inbox_rounded, ImportPermissionScreen()),
 ];
-final _accounts = [
-  _OwnerEntry('دەسەڵاتەکانی خاوەن', Icons.rule_folder_outlined, const OwnerPermissionCenterScreen()),
-  _OwnerEntry('هەژمار و ئامێر', Icons.phonelink_lock_rounded, const OwnerRecoveryDeviceCenterScreen()),
+const _accounts = [
+  _OwnerEntry('دەسەڵاتەکانی خاوەن', Icons.rule_folder_outlined, OwnerPermissionCenterScreen()),
+  _OwnerEntry('هەژمار و ئامێر', Icons.phonelink_lock_rounded, OwnerRecoveryDeviceCenterScreen()),
 ];
-final _security = [
-  _OwnerEntry('ناوەندی پاراستن', Icons.shield_outlined, const OwnerSecurityCenterScreen()),
-  _OwnerEntry('سیاسەت و پابەندبوون', Icons.policy_outlined, const OwnerPolicyComplianceCenterScreen()),
+const _security = [
+  _OwnerEntry('ناوەندی پاراستن', Icons.shield_outlined, OwnerSecurityCenterScreen()),
+  _OwnerEntry('سیاسەت و پابەندبوون', Icons.policy_outlined, OwnerPolicyComplianceCenterScreen()),
 ];
-final _commands = [
-  _OwnerEntry('ڕووداوەکان', Icons.crisis_alert_rounded, const OwnerIncidentCenterScreen()),
-  _OwnerEntry('بەڕێوەبردنی کردارەکان', Icons.settings_input_antenna_rounded, const OwnerOperationsCenterScreen()),
+const _commands = [
+  _OwnerEntry('ڕووداوەکان', Icons.crisis_alert_rounded, OwnerIncidentCenterScreen()),
+  _OwnerEntry('بەڕێوەبردنی کردارەکان', Icons.settings_input_antenna_rounded, OwnerOperationsCenterScreen()),
 ];
-final _automation = [
-  _OwnerEntry('ناوەندی کارە خۆکارەکان', Icons.hub_outlined, const OwnerAutoPilotControlCenterScreen()),
-  _OwnerEntry('بۆتی تێلەگرام', Icons.telegram_rounded, const OwnerTelegramBotSettingsScreen()),
+const _automation = [
+  _OwnerEntry('ناوەندی کارە خۆکارەکان', Icons.hub_outlined, OwnerAutoPilotControlCenterScreen()),
+  _OwnerEntry('بۆتی تێلەگرام', Icons.telegram_rounded, OwnerTelegramBotSettingsScreen()),
 ];
-final _backup = const OwnerBackupResilienceCenterScreen();
-final _update = const UpdateControlScreen();
+const _backup = OwnerBackupResilienceCenterScreen();
+const _update = UpdateControlScreen();
 
 void _open(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute<void>(
@@ -189,17 +189,17 @@ class _CommandHome extends StatelessWidget {
               _CommandRow(id: 'monitor', label: 'چاودێری زیندوو', icon: Icons.radar_rounded,
                 onTap: () => onSelect(1)),
               _CommandRow(id: 'markets', label: 'کۆنترۆڵی مارکێتەکان', icon: Icons.storefront_outlined,
-                onTap: () => _open(context, _OwnerDirectory(title: 'کۆنترۆڵی مارکێتەکان', entries: _markets, pushed: true))),
+                onTap: () => _open(context, const _OwnerDirectory(title: 'کۆنترۆڵی مارکێتەکان', entries: _markets, pushed: true))),
               _CommandRow(id: 'accounts', label: 'هەژمار و دەسەڵات', icon: Icons.people_outline_rounded,
-                onTap: () => _open(context, _OwnerDirectory(title: 'هەژمار و دەسەڵات', entries: _accounts, pushed: true))),
+                onTap: () => _open(context, const _OwnerDirectory(title: 'هەژمار و دەسەڵات', entries: _accounts, pushed: true))),
               _CommandRow(id: 'security', label: 'ئاسایش و پاراستن', icon: Icons.shield_outlined,
-                onTap: () => _open(context, _OwnerDirectory(title: 'ئاسایش و پاراستن', entries: _security, pushed: true))),
+                onTap: () => _open(context, const _OwnerDirectory(title: 'ئاسایش و پاراستن', entries: _security, pushed: true))),
               _CommandRow(id: 'commands', label: 'فرماندەری زیرەک', icon: Icons.psychology_outlined,
                 onTap: () => onSelect(2)),
               _CommandRow(id: 'database', label: 'کۆنترۆڵی داتابەیس', icon: Icons.storage_rounded,
                 onTap: () => _open(context, _backup)),
               _CommandRow(id: 'automation', label: 'کارە خۆکارەکان', icon: Icons.account_tree_outlined,
-                onTap: () => _open(context, _OwnerDirectory(title: 'کارە خۆکارەکان', entries: _automation, pushed: true))),
+                onTap: () => _open(context, const _OwnerDirectory(title: 'کارە خۆکارەکان', entries: _automation, pushed: true))),
               _CommandRow(id: 'update', label: 'نوێکردنەوەی سیستەم', icon: Icons.sync_rounded,
                 onTap: () => _open(context, _update)),
               const SizedBox(height: 6),
@@ -373,7 +373,7 @@ class _OwnerSettings extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              'ڕووکار، نوێکردنەوە و هەژمار',
+              'ڕووکار و هەژمار',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
