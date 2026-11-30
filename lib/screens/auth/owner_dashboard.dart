@@ -27,254 +27,184 @@ import 'package:zhirox/utils/helpers.dart';
 import 'package:zhirox/widgets/app_design.dart';
 import 'package:zhirox/widgets/dashboard_design.dart';
 import 'package:zhirox/widgets/zhirox_shell.dart';
+import 'package:zhirox/services/app_update_service.dart';
+
 
 class OwnerDashboard extends StatefulWidget {
-  const OwnerDashboard({super.key, this.home = const OwnerHealthCenterScreen()});
-
-  // Allows deterministic layout tests without live backend requests.
-  final Widget home;
+  const OwnerDashboard({super.key, this.home});
+  // Optional home fixture for deterministic layout tests.
+  final Widget? home;
 
   @override
   State<OwnerDashboard> createState() => _OwnerDashboardState();
 }
 
 class _OwnerDashboardState extends State<OwnerDashboard> {
-  int _currentIndex = 0;
-  final Set<int> _visited = <int>{0};
+  int _index = 0;
+  final Set<int> _visited = {0};
 
   void _select(int index) {
-    if (_currentIndex == index) return;
+    if (_index == index) return;
     setState(() {
-      _currentIndex = index;
+      _index = index;
       _visited.add(index);
     });
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: ZhiroxAppShell(
-        index: _currentIndex,
-        onSelected: _select,
-        pages: [
-          widget.home,
-          _visited.contains(1) ? const _OwnerDirectory(section: 1) : const SizedBox.shrink(),
-          _visited.contains(2) ? const _OwnerDirectory(section: 2) : const SizedBox.shrink(),
-          _visited.contains(3) ? const _OwnerDirectory(section: 3) : const SizedBox.shrink(),
-        ],
-        destinations: const [
-          ZhiroxDestination(label: 'سەرەکی', icon: Icons.space_dashboard_outlined, selectedIcon: Icons.space_dashboard_rounded),
-          ZhiroxDestination(label: 'مارکێتەکان', icon: Icons.storefront_outlined, selectedIcon: Icons.storefront_rounded),
-          ZhiroxDestination(label: 'پاراستن', icon: Icons.shield_outlined, selectedIcon: Icons.shield_rounded),
-          ZhiroxDestination(label: 'کۆنترۆڵ', icon: Icons.tune_outlined, selectedIcon: Icons.tune_rounded),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: ZhiroxAppShell(
+      index: _index,
+      onSelected: _select,
+      pages: [
+        widget.home ?? _CommandHome(onSelect: _select),
+        _visited.contains(1) ? _OwnerDirectory(title: 'چاودێری', entries: _monitoring) : const SizedBox.shrink(),
+        _visited.contains(2) ? _OwnerDirectory(title: 'فرماندەیی', entries: _commands) : const SizedBox.shrink(),
+        _visited.contains(3) ? const _OwnerSettings() : const SizedBox.shrink(),
+      ],
+      destinations: const [
+        ZhiroxDestination(label: 'سەرەکی', icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
+        ZhiroxDestination(label: 'چاودێری', icon: Icons.radar_outlined, selectedIcon: Icons.radar_rounded),
+        ZhiroxDestination(label: 'فرمان', icon: Icons.terminal_outlined, selectedIcon: Icons.terminal_rounded),
+        ZhiroxDestination(label: 'ڕێکخستن', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
+      ],
+    ),
+  );
 }
 
-class _OwnerDirectory extends StatelessWidget {
-  const _OwnerDirectory({required this.section});
-  final int section;
+class _OwnerEntry {
+  const _OwnerEntry(this.label, this.icon, this.page);
+  final String label;
+  final IconData icon;
+  final Widget page;
+}
 
-  void _open(BuildContext context, Widget page) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Directionality(textDirection: TextDirection.rtl, child: page)));
-  }
+final _monitoring = [
+  _OwnerEntry('تەندروستی و تۆماری سیستەم', Icons.monitor_heart_outlined, const OwnerHealthCenterScreen()),
+  _OwnerEntry('ژێرخانی سیستەم', Icons.dns_outlined, const OwnerInfrastructureCenterScreen()),
+  _OwnerEntry('دۆمەین و پاراستنی پەیوەندی', Icons.language_rounded, const OwnerDomainCenterScreen()),
+];
+final _markets = [
+  _OwnerEntry('بەڕێوەبەرانی مارکێت', Icons.storefront_rounded, const AdminManagementScreen()),
+  _OwnerEntry('کۆنترۆڵی پلاتفۆرم', Icons.admin_panel_settings_outlined, const OwnerPlatformCenterScreen()),
+  _OwnerEntry('پلان و تایبەتمەندی', Icons.workspace_premium_outlined, const OwnerEntitlementsCenterScreen()),
+  _OwnerEntry('بەشداری و پارەدان', Icons.credit_card_rounded, const OwnerSubscriptionCenterScreen()),
+  _OwnerEntry('ئامادەیی مارکێتەکان', Icons.fact_check_outlined, const OwnerReadinessCenterScreen()),
+  _OwnerEntry('پشتیوانی', Icons.support_agent_rounded, const OwnerSupportCenterScreen()),
+  _OwnerEntry('ناسنامە و ڕووکار', Icons.palette_outlined, const OwnerBrandingCenterScreen()),
+  _OwnerEntry('مۆڵەتی هێنانەژوورەوە', Icons.move_to_inbox_rounded, const ImportPermissionScreen()),
+];
+final _accounts = [
+  _OwnerEntry('دەسەڵاتەکانی خاوەن', Icons.rule_folder_outlined, const OwnerPermissionCenterScreen()),
+  _OwnerEntry('هەژمار و ئامێر', Icons.phonelink_lock_rounded, const OwnerRecoveryDeviceCenterScreen()),
+];
+final _security = [
+  _OwnerEntry('ناوەندی پاراستن', Icons.shield_outlined, const OwnerSecurityCenterScreen()),
+  _OwnerEntry('سیاسەت و پابەندبوون', Icons.policy_outlined, const OwnerPolicyComplianceCenterScreen()),
+];
+final _commands = [
+  _OwnerEntry('ڕووداوەکان', Icons.crisis_alert_rounded, const OwnerIncidentCenterScreen()),
+  _OwnerEntry('بەڕێوەبردنی کردارەکان', Icons.settings_input_antenna_rounded, const OwnerOperationsCenterScreen()),
+];
+final _automation = [
+  _OwnerEntry('ناوەندی کارە خۆکارەکان', Icons.hub_outlined, const OwnerAutoPilotControlCenterScreen()),
+  _OwnerEntry('بۆتی تێلەگرام', Icons.telegram_rounded, const OwnerTelegramBotSettingsScreen()),
+];
+final _backup = const OwnerBackupResilienceCenterScreen();
+final _update = const UpdateControlScreen();
+
+void _open(BuildContext context, Widget page) {
+  Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => Directionality(textDirection: TextDirection.rtl, child: page),
+  ));
+}
+
+class _CommandHome extends StatelessWidget {
+  const _CommandHome({required this.onSelect});
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final title = switch (section) {
-      1 => 'مارکێتەکان',
-      2 => 'پاراستن و ئاسایش',
-      _ => 'کۆنترۆڵی سیستەم',
-    };
-    final subtitle = switch (section) {
-      1 => 'هەژمار، پلان و خزمەتگوزاری',
-      2 => 'دەسەڵات، هەژمار و داتا',
-      _ => 'ژێرخان، خۆکاری و ڕێکخستن',
-    };
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
       body: SafeArea(
         child: DashboardContent(
           child: ListView(
-            key: PageStorageKey('owner-directory-$section'),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
+            key: const PageStorageKey('owner-command-home'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              DashboardHero(title: title, subtitle: subtitle, icon: switch (section) {
-                1 => Icons.storefront_outlined,
-                2 => Icons.shield_outlined,
-                _ => Icons.tune_outlined,
-              }),
-              const SizedBox(height: 20),
-              if (section == 1) ...[
-                _OwnerGroup(title: 'هەژمار و پلان', subtitle: 'بەڕێوەبردنی مارکێت و خزمەتگوزاری', accent: scheme.primary, initiallyExpanded: true, children: [
-_OwnerRow(title: 'بەڕێوەبەرانی مارکێت', subtitle: 'هەژمار و بەڕێوەبەرانی مارکێتەکان', icon: Icons.storefront_rounded, tint: scheme.primary, onTap: () => _open(context, const AdminManagementScreen())),
-_OwnerRow(
-                    title: 'کۆنترۆڵی پلاتفۆرم',
-                    subtitle: 'دۆخی هەژمار، سنوور و پشتیوانی',
-                    icon: Icons.admin_panel_settings_rounded,
-                    tint: scheme.primary,
-                    onTap: () =>
-                        _open(context, const OwnerPlatformCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'پلان و تایبەتمەندی',
-                    subtitle: 'پلان و تایبەتمەندییەکانی هەر مارکێت',
-                    icon: Icons.workspace_premium_rounded,
-                    tint: scheme.tertiary,
-                    onTap: () =>
-                        _open(context, const OwnerEntitlementsCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'بەشداری و پارەدان',
-                    subtitle: 'پلان، بەرواری کۆتایی و مێژووی بەشداری',
-                    icon: Icons.credit_card_rounded,
-                    tint: const Color(0xFFC47C00),
-                    onTap: () =>
-                        _open(context, const OwnerSubscriptionCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'ئامادەیی مارکێتەکان',
-                    subtitle: 'بەشداری، ئامێر و ئامادەیی ئەپ',
-                    icon: Icons.fact_check_rounded,
-                    tint: const Color(0xFF3573C8),
-                    onTap: () =>
-                        _open(context, const OwnerReadinessCenterScreen()),
-                  ),
-]), const SizedBox(height: 14),
-_OwnerGroup(title: 'خزمەتگوزاری و ناسنامە', subtitle: 'پشتیوانی، ڕووکار و هاوردەکردن', accent: scheme.primary, initiallyExpanded: true, children: [
-_OwnerRow(
-                    title: 'پشتیوانی',
-                    subtitle: 'داواکاری و وەڵامی پشتیوانی',
-                    icon: Icons.support_agent_rounded,
-                    tint: scheme.secondary,
-                    onTap: () =>
-                        _open(context, const OwnerSupportCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'ناسنامە و ڕووکار',
-                    subtitle: 'ناو، لۆگۆ و ڕەنگی تایبەتی مارکێت',
-                    icon: Icons.palette_rounded,
-                    tint: scheme.tertiary,
-                    onTap: () =>
-                        _open(context, const OwnerBrandingCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'مۆڵەتی هێنانەژوورەوە',
-                    subtitle: 'چالاک/ناچالاککردنی هێنانەژوورەوە بەپێی مارکێت',
-                    icon: Icons.move_to_inbox_rounded,
-                    tint: scheme.primary,
-                    onTap: () => _open(context, const ImportPermissionScreen()),
-                  ),
-]), const SizedBox(height: 14),
-              ] else if (section == 2) ...[
-                _OwnerGroup(title: 'ئاسایشی هەژمار', subtitle: 'دەسەڵات، دانیشتن و ئامێر', accent: scheme.primary, initiallyExpanded: true, children: [
-_OwnerRow(
-                    title: 'دەسەڵاتەکانی خاوەن',
-                    subtitle: 'دەستگەیشتن و سیاسەتی دەسەڵات',
-                    icon: Icons.rule_folder_rounded,
-                    tint: scheme.tertiary,
-                    onTap: () =>
-                        _open(context, const OwnerPermissionCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'ناوەندی پاراستن',
-                    subtitle: 'دانیشتن، قوفڵ و چوونەژوورەوەی گوماناوی',
-                    icon: Icons.shield_rounded,
-                    tint: scheme.error,
-                    onTap: () =>
-                        _open(context, const OwnerSecurityCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'هەژمار و ئامێر',
-                    subtitle: 'گەڕاندنەوەی هەژمار و پەسەندکردنی ئامێر',
-                    icon: Icons.phonelink_lock_rounded,
-                    tint: const Color(0xFF52677E),
-                    onTap: () =>
-                        _open(context, const OwnerRecoveryDeviceCenterScreen()),
-                  ),
-]), const SizedBox(height: 14),
-_OwnerGroup(title: 'پاراستنی داتا', subtitle: 'پاشەکەوت و پابەندبوون', accent: scheme.primary, initiallyExpanded: true, children: [
-_OwnerRow(
-                    title: 'پاشەکەوت و گەڕاندنەوە',
-                    subtitle: 'دۆخی پاشەکەوت و گەڕاندنەوەی داتا',
-                    icon: Icons.cloud_done_rounded,
-                    tint: scheme.secondary,
-                    onTap: () => _open(
-                      context,
-                      const OwnerBackupResilienceCenterScreen(),
+              Row(
+                textDirection: TextDirection.rtl,
+                children: [
+                  Container(
+                    key: const ValueKey('owner-header-icon'),
+                    width: 48, height: 48,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: .13),
+                      borderRadius: BorderRadius.circular(16),
                     ),
+                    child: Icon(Icons.admin_panel_settings_outlined, color: scheme.primary, size: 30),
                   ),
-_OwnerRow(
-                    title: 'سیاسەت و پابەندبوون',
-                    subtitle: 'سیاسەت و ماوەی هەڵگرتنی داتا',
-                    icon: Icons.policy_rounded,
-                    tint: const Color(0xFFC47B17),
-                    onTap: () => _open(
-                      context,
-                      const OwnerPolicyComplianceCenterScreen(),
-                    ),
-                  ),
-]), const SizedBox(height: 14),
-              ] else ...[
-                _OwnerGroup(title: 'بەردەوامی و خۆکاری', subtitle: 'ڕووداو، ژێرخان و بەڕێوەبردن', accent: scheme.primary, initiallyExpanded: true, children: [
-_OwnerRow(
-                    title: 'ڕووداوەکان',
-                    subtitle: 'ڕووداو، کاریگەری و چارەسەرکردن',
-                    icon: Icons.crisis_alert_rounded,
-                    tint: scheme.error,
-                    onTap: () =>
-                        _open(context, const OwnerIncidentCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'ژێرخان',
-                    subtitle: 'ناردن و دۆخی خزمەتگوزارییەکان',
-                    icon: Icons.dns_rounded,
-                    tint: const Color(0xFF168B9A),
-                    onTap: () =>
-                        _open(context, const OwnerInfrastructureCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'ئۆپەراسیۆن',
-                    subtitle: 'چاککردنەوە و ئاگادارکردنەوەی گشتی',
-                    icon: Icons.settings_input_antenna_rounded,
-                    tint: scheme.secondary,
-                    onTap: () =>
-                        _open(context, const OwnerOperationsCenterScreen()),
-                  ),
-_OwnerRow(
-                    title: 'ناوەندی بەڕێوەبردنی ئۆتۆماتیکی',
-                    subtitle: 'پشکنین و کارە ئۆتۆماتیکییەکانی مارکێتەکان',
-                    icon: Icons.hub_rounded,
-                    tint: const Color(0xFF0B9270),
-                    onTap: () => _open(
-                      context,
-                      const OwnerAutoPilotControlCenterScreen(),
-                    ),
-                  ),
-]), const SizedBox(height: 14),
-_OwnerGroup(title: 'پەیوەندی و هەژمار', subtitle: 'ڕێکخستنی پەیوەندی، ئەپ و هەژمار', accent: scheme.primary, initiallyExpanded: true, children: [
-_OwnerRow(
-                    title: 'بۆتی تێلەگرام',
-                    subtitle: 'ناسنامەی بۆت و دۆخی پەیوەندی',
-                    icon: Icons.telegram_rounded,
-                    tint: const Color(0xFF2AABEE),
-                    onTap: () =>
-                        _open(context, const OwnerTelegramBotSettingsScreen()),
-                  ),
-_OwnerRow(
-                    title: 'دۆمەین و پاراستنی پەیوەندی',
-                    subtitle: 'ڕێکخستنی دۆمەین و بڕوانامەی پاراستن',
-                    icon: Icons.language_rounded,
-                    tint: const Color(0xFF3B73C5),
-                    onTap: () =>
-                        _open(context, const OwnerDomainCenterScreen()),
-                  ),
-_OwnerRow(title: 'ڕێکخستنی ئەپ و هەژمار', subtitle: 'ڕووکار، نوێکردنەوە و چوونەدەرەوە', icon: Icons.tune_rounded, tint: scheme.primary, onTap: () => _open(context, const _OwnerSettings())),
-]), const SizedBox(height: 14),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('ژیرۆکس', textAlign: TextAlign.right,
+                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+                      Text('ناوەندی فرماندەیی خاوەن', textAlign: TextAlign.right,
+                        style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary)),
+                    ],
+                  )),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF1F3FAF), Color(0xFF3157E0)],
+                    begin: AlignmentDirectional.topStart, end: AlignmentDirectional.bottomEnd),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    const Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('دۆخی گشتی سیستەم', textAlign: TextAlign.right,
+                          style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 7),
+                        Text('چاودێری و کۆنترۆڵی تەواو', textAlign: TextAlign.right,
+                          style: TextStyle(color: Color(0xFFDCE5FF), fontSize: 12)),
+                      ],
+                    )),
+                    const SizedBox(width: 10),
+                    const Icon(Icons.layers_outlined, color: Colors.white, size: 40),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              _CommandRow(id: 'monitor', label: 'چاودێری زیندوو', icon: Icons.radar_rounded,
+                onTap: () => onSelect(1)),
+              _CommandRow(id: 'markets', label: 'کۆنترۆڵی مارکێتەکان', icon: Icons.storefront_outlined,
+                onTap: () => _open(context, _OwnerDirectory(title: 'کۆنترۆڵی مارکێتەکان', entries: _markets, pushed: true))),
+              _CommandRow(id: 'accounts', label: 'هەژمار و دەسەڵات', icon: Icons.people_outline_rounded,
+                onTap: () => _open(context, _OwnerDirectory(title: 'هەژمار و دەسەڵات', entries: _accounts, pushed: true))),
+              _CommandRow(id: 'security', label: 'ئاسایش و پاراستن', icon: Icons.shield_outlined,
+                onTap: () => _open(context, _OwnerDirectory(title: 'ئاسایش و پاراستن', entries: _security, pushed: true))),
+              _CommandRow(id: 'commands', label: 'فرماندەری زیرەک', icon: Icons.psychology_outlined,
+                onTap: () => onSelect(2)),
+              _CommandRow(id: 'database', label: 'کۆنترۆڵی داتابەیس', icon: Icons.storage_rounded,
+                onTap: () => _open(context, _backup)),
+              _CommandRow(id: 'automation', label: 'کارە خۆکارەکان', icon: Icons.account_tree_outlined,
+                onTap: () => _open(context, _OwnerDirectory(title: 'کارە خۆکارەکان', entries: _automation, pushed: true))),
+              _CommandRow(id: 'update', label: 'نوێکردنەوەی سیستەم', icon: Icons.sync_rounded,
+                onTap: () => _open(context, _update)),
+              const SizedBox(height: 6),
+              Text('وەشان ${AppUpdateService.currentBuild}', textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
             ],
           ),
         ),
@@ -283,123 +213,80 @@ _OwnerRow(title: 'ڕێکخستنی ئەپ و هەژمار', subtitle: 'ڕووک�
   }
 }
 
-class _OwnerGroup extends StatelessWidget {
-  const _OwnerGroup({
-    required this.title,
-    required this.subtitle,
-    required this.accent,
-    required this.children,
-    this.initiallyExpanded = false,
-  });
-
-  final bool initiallyExpanded;
+class _OwnerDirectory extends StatelessWidget {
+  const _OwnerDirectory({required this.title, required this.entries, this.pushed = false});
   final String title;
-  final String subtitle;
-  final Color accent;
-  final List<Widget> children;
+  final List<_OwnerEntry> entries;
+  final bool pushed;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AppSurface(
-      padding: EdgeInsets.zero,
-      child: ExpansionTile(
-        key: PageStorageKey('owner-group-$title'),
-        initiallyExpanded: initiallyExpanded,
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        textColor: scheme.onSurface,
-        collapsedTextColor: scheme.onSurface,
-        iconColor: accent,
-        collapsedIconColor: accent,
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            subtitle,
-            style: TextStyle(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12,
-              height: 1.5,
-            ),
-          ),
-        ),
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            children[i],
-            if (i != children.length - 1)
-              Divider(height: 1, color: scheme.outlineVariant),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: pushed ? AppBar(title: Text(title, textAlign: TextAlign.right)) : null,
+    body: SafeArea(
+      child: DashboardContent(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            if (!pushed) ...[
+              DashboardHero(title: title, subtitle: 'ناوەندی کۆنترۆڵی خاوەن'),
+              const SizedBox(height: 16),
+            ],
+            for (final entry in entries)
+              _CommandRow(id: entry.label, label: entry.label, icon: entry.icon,
+                onTap: () => _open(context, entry.page)),
           ],
-        ],
+        ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-class _OwnerRow extends StatelessWidget {
-  const _OwnerRow({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.tint,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
+class _CommandRow extends StatelessWidget {
+  const _CommandRow({required this.id, required this.label, required this.icon, required this.onTap});
+  final String id;
+  final String label;
   final IconData icon;
-  final Color tint;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-      minTileHeight: 66,
-      onTap: onTap,
-      leading: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: tint.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Icon(icon, color: tint, size: 21),
-      ),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w900,
-                fontSize: 13,
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: theme.brightness == Brightness.dark ? const Color(0xFF151F35) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('owner-row-$id'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              textDirection: TextDirection.rtl,
+              children: [
+                Container(
+                  key: ValueKey('owner-icon-$id'),
+                  width: 42, height: 42,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, color: scheme.primary, size: 25),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(label,
+                  key: ValueKey('owner-label-$id'),
+                  textAlign: TextAlign.right,
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 15, height: 1.6))),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_left_rounded, key: ValueKey('owner-chevron-$id'),
+                  color: scheme.onSurfaceVariant),
+              ],
             ),
           ),
-        ],
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 3),
-        child: Text(
-          subtitle,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontSize: 12,
-          ),
         ),
-      ),
-      trailing: Icon(
-        Icons.chevron_left_rounded,
-        size: 20,
-        color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
       ),
     );
   }
@@ -513,26 +400,7 @@ class _OwnerSettings extends StatelessWidget {
                     onChanged: (_) =>
                         context.read<ThemeProvider>().toggleTheme(),
                   ),
-                  Divider(height: 1, color: scheme.outlineVariant),
-                  ListTile(
-                    minTileHeight: 72,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                    leading: _SettingsIcon(
-                      icon: Icons.system_update_alt_rounded,
-                      tint: scheme.secondary,
-                    ),
-                    title: const Text('کۆنترۆڵی نوێکردنەوە'),
-                    subtitle: const Text(
-                      'وەشانی پێویست و فایلەکانی نوێکردنەوە',
-                    ),
-                    trailing: const Icon(Icons.chevron_left_rounded),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const UpdateControlScreen(),
-                      ),
-                    ),
-                  ),
+
                 ],
               ),
             ),
