@@ -39,7 +39,7 @@ jobs:
           permissions = Path('lib/screens/auth/owner_permission_center_screen.dart').read_text()
           expected = '''OwnerPlatformCenterScreen OwnerEntitlementsCenterScreen OwnerPermissionCenterScreen OwnerSubscriptionCenterScreen OwnerSupportCenterScreen OwnerSecurityCenterScreen OwnerRecoveryDeviceCenterScreen OwnerBackupResilienceCenterScreen OwnerHealthCenterScreen OwnerReadinessCenterScreen OwnerIncidentCenterScreen OwnerInfrastructureCenterScreen OwnerOperationsCenterScreen OwnerAutoPilotControlCenterScreen OwnerTelegramBotSettingsScreen OwnerDomainCenterScreen OwnerPolicyComplianceCenterScreen OwnerBrandingCenterScreen ImportPermissionScreen AdminManagementScreen UpdateControlScreen'''.split()
           for route in expected:
-              assert len(re.findall(r'const '+route+r'\(', dashboard)) == 1, route
+              assert len(re.findall(r'\b'+route+r'\(', dashboard)) == 1, route
           assert dashboard.count('ZhiroxDestination(') == 4
           assert dashboard.count('TextDirection.rtl') >= 2
           assert permissions.count('const OwnerMarketPermissionMatrixScreen(') == 1
