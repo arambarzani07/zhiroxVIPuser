@@ -19,7 +19,7 @@ on:
       - '.github/workflows/owner-navigation-regression.yml'
       - '.github/workflows/ios-unsigned-ipa.yml'
       - 'scripts/resolve_owner_build.py'
-      - 'scripts/verify_auto_update.py'
+      - 'scripts/verify_*.py'
 
 permissions:
   contents: read
@@ -60,6 +60,15 @@ jobs:
           assert 'throw ownerOnlyMessage' in auth and 'isOwnerAccount(updated)' in auth
           print('Owner login identity and account guards verified')
           PY
+      - name: Verify every IPA release safety gate without building
+        run: |
+          GITHUB_REF_NAME=owner-source python3 scripts/verify_online_only.py
+          python3 scripts/verify_account_admin_security.py
+          python3 scripts/verify_fib_payment_security.py
+          python3 scripts/verify_financial_event_tenant_isolation.py
+          python3 scripts/verify_daftar_multitenant_runtime.py
+          python3 scripts/verify_auto_update.py
+          python3 scripts/verify_owner_platform_boundary.py
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
