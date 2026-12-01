@@ -13,6 +13,8 @@ on:
       - 'lib/screens/auth/owner_entitlements_center_screen.dart'
       - 'lib/screens/auth/owner_market_permission_matrix_screen.dart'
       - 'test/owner_dashboard_layout_test.dart'
+      - 'lib/utils/owner_command_matcher.dart'
+      - 'test/owner_command_matcher_test.dart'
       - 'test/owner_permission_catalog_layout_test.dart'
       - 'lib/widgets/zhirox_shell.dart'
       - 'test/owner_navigation_rtl_test.dart'
