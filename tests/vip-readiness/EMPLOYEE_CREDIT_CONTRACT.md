@@ -47,10 +47,7 @@ With PostgreSQL 17 server binaries and a local Node `pg` install, set absolute
 `node tests/vip-readiness/employee-credit/rehearse_employee_credit.mjs`.
 It reads the adjacent `credit-rehearsal` fixtures, creates an authenticated
 temporary loopback cluster, and never reads a production URL. PostgreSQL 17.12:
-14 scenario groups passed, including two concurrent local connections, exact 24h cutoff, changed balance between reviews, and unavailable balance. The tests invoke named SQL parameters; this is not a PostgREST transport test. The
-definer helpers run under a fixture owner; any real promotion requires a
-separately reviewed non-login owner and least-privilege grants, reconciled
-against the target catalog. The cutoff uses the same transaction clock as the
+16 SQL scenario groups passed, including scoped writer isolation, two concurrent local connections, exact 24h cutoff, changed balance between reviews, and unavailable balance. The tests invoke named SQL parameters; this part is not a PostgREST transport test. Any real promotion requires reconciliation against the target catalog and privileges. The cutoff uses the same transaction clock as the
 legacy evaluator and debt guard. At exactly 24h the decision is denied
 without adding a vote; neither the evaluator nor the guard accepts the
 expired approval. A newly available canonical balance can be reviewed again.
@@ -69,10 +66,21 @@ Run `flutter test test/credit_approval_rpc_test.dart` to reproduce.
 ## Disposable PostgREST contract
 Set `VIP_TEST_POSTGREST_BIN` to an absolute path to a verified PostgREST
 binary before running the PostgreSQL rehearsal above. Without this variable
-only the 14 SQL scenario groups run. With PostgreSQL 17.12 and PostgREST
-16.6, all 17 groups passed: 14 SQL and three real HTTP groups. The server
+only the 16 SQL scenario groups run. With PostgreSQL 17.12 and PostgREST
+16.6, all 19 groups passed: 16 SQL and three real HTTP groups. The server
 binds only to loopback and uses an ephemeral signing secret, synthetic JWT
 identities, and a dedicated unprivileged DB login. HTTP coverage includes
 anonymous denial, tenant isolation, named request/decision bodies, two votes,
 debt insertion and acknowledgment, expiry, and changed balance. This is
 not the hosted API endpoint, hosted sign-in, or physical iPhone verification.
+
+
+## Scoped fixture owner
+The two request/review helpers run under a separate, non-login role with no
+RLS bypass and no membership for API users. The role can write only the
+approved request fields and new review votes; it cannot change a stored
+projection or consume an approval. Scenarios also verify that the role sees
+no rows without an active actor and only the current synthetic tenant with
+one. The debt guard and identity helpers are not transferred to this role.
+This fixture requires separate reconciliation and approval before any
+equivalent hosted change.

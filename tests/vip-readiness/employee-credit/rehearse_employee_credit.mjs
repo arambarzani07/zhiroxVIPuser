@@ -77,6 +77,42 @@ try {
  const fragment=(await readFile(new URL('../credit-rehearsal/candidate_effective_balance.fragment.txt',base),'utf8')).trimEnd();
  await c.query(original.replace(rawBalance,fragment));
 
+ await fixture('credit_writer_scope.fixture.sql');
+ const writer='vip_fixture_credit_writer';
+ const role=(await c.query(
+  'select rolcanlogin,rolsuper,rolcreaterole,rolcreatedb,rolbypassrls from pg_roles where rolname=$1',[writer],
+ )).rows[0];
+ assert.deepEqual(role,{rolcanlogin:false,rolsuper:false,rolcreaterole:false,rolcreatedb:false,rolbypassrls:false});
+ for(const actor of ['authenticated','anon']){
+  assert.equal(await scalar("select pg_has_role($1,$2,'MEMBER') value",[actor,writer]),false);
+ }
+ for(const table of ['profiles','debts','credit_approval_requests','credit_approval_decisions','customer_advanced_rules']){
+  assert.equal(await scalar("select has_table_privilege($1,$2,'DELETE,TRUNCATE') value",[writer,'public.'+table]),false);
+ }
+ assert.equal(await scalar("select has_column_privilege($1,'public.credit_approval_requests','projected_balance','UPDATE') value",[writer]),false);
+ assert.equal(await scalar("select has_column_privilege($1,'public.credit_approval_requests','consumed_at','UPDATE') value",[writer]),false);
+ assert.equal(await scalar("select has_column_privilege($1,'public.credit_approval_requests','status','UPDATE') value",[writer]),true);
+ assert.deepEqual((await c.query(
+  "select proname from pg_proc where proowner=(select oid from pg_roles where rolname=$1) order by proname",[writer],
+ )).rows.map(x=>x.proname),['vip_stage_decide_credit_approval','vip_stage_request_credit_approval']);
+ pass('credit helpers have a non-login owner without bypass or consumption privileges');
+
+ await c.query(`insert into public.credit_approval_requests
+   (admin_id,customer_id,debt_amount,projected_balance,requested_by) values($1,$2,123,123,$1)`,
+   [foreignAdmin,foreignCustomer]);
+ // Direct internal role inspection is done by the disposable database owner,
+ // not through an authenticated client or the PostgREST login.
+ await c.query('set role vip_fixture_credit_writer');
+ try {
+  assert.equal(await scalar('select count(*)::int value from public.credit_approval_requests'),0);
+  await c.query("select set_config('fixture.uid',$1,false)",[admin]);
+  assert.equal(await scalar('select count(*)::int value from public.profiles where id=$1',[customer]),1);
+  assert.equal(await scalar('select count(*)::int value from public.profiles where id=$1',[foreignCustomer]),0);
+  assert.equal(await scalar('select count(*)::int value from public.credit_approval_requests where admin_id=$1',[foreignAdmin]),0);
+  assert.equal(await scalar('select count(*)::int value from public.credit_approval_requests where admin_id=$1',[admin]),1);
+ } finally { await elevate(); }
+ pass('internal writer sees no rows without an actor and only its synthetic tenant with an actor');
+
  const signatures=(await c.query("select proname,proargnames,prosecdef from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname in ('request_credit_approval','decide_credit_approval','consume_credit_approval') order by proname")).rows;
  assert.deepEqual(signatures.map(x=>[x.proname,x.proargnames,x.prosecdef]),[
   ['consume_credit_approval',['p_request_id'],false],['decide_credit_approval',['p_request_id','p_decision','p_note'],false],
