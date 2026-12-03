@@ -1,0 +1,54 @@
+# VIP User employee-credit review contract
+
+This is a fixture and integration contract, not an instruction to apply SQL to
+a hosted database. Review the exact target catalog, grants, and roles before
+any separately approved forward migration. The approved target currently lacks
+the credit workflow objects, so no hosted execution has been verified.
+
+## Verified dependencies, catalog only
+- Target profiles expose boolean `active`, `approved`, `can_add_debts` and
+  `can_set_debt_limit`. No profile rows were read. The permission flags also
+  exist on the RLS-enabled employee permissions table.
+- The current tenant and role helpers exist. Source `20260911133708_enforce_operational_access_and_audit_privileges.sql`
+  checks active/approved and subscription status for ordinary tenant actors.
+  System-owner exceptions and real tenant membership still need separate review.
+  The authoritative
+  `private.employee_has_permission(text)` helper exists, is executable by the
+  authenticated role, and is not executable by the anonymous role.
+- The User source definition in
+  `20260930102700_fix_employee_permissions_prefix_detection.sql` checks an
+  employee-permission row where **both** the actor and tenant match.
+  It does not fall back to a permissive profile flag. A missing permission,
+  missing record, or explicit false must deny. The deployed helper body was
+  not tested against real accounts.
+- Existing User screens and services call named request/decision RPCs. Both
+  legacy consumption call paths run only after successful debt creation;
+  the insert transaction remains authoritative.
+
+## Acceptance criteria in isolated fixtures
+| Action | Requirement |
+| --- | --- |
+| Request | Current, active, approved admin or employee with authoritative add-debt permission; same tenant/customer; eligible amount and current server-owned projection. |
+| Decide | Current, active, approved admin or employee with authoritative debt-limit permission; same tenant; pending valid request. |
+| One reviewer | Preserve existing one-stage administrator convention. |
+| Two reviewers | Two different authorized actors; requester cannot use self-review. A repeated vote is not an extra approval; rejection does not activate credit. |
+| Approval writes | No broad authenticated writes to approval tables. Review narrowly scoped owner/grants before any release. Do not widen RLS to make a fixture pass. |
+| Post debt | The database guard alone consumes the matching approval atomically with posting. No approval is lost when posting rolls back. |
+| Legacy follow-up | Same-tenant acknowledgment can report consumption only after posting; it cannot mutate or pre-consume credit. |
+
+Application smoke tests against an isolated authorized backend are still needed,
+including legacy UI error handling, inbox visibility, and the exact real API
+contract. No public privileges, production rows, or current User endpoint were
+changed in this stage.
+
+## Reproduce
+With PostgreSQL 17 server binaries and a local Node `pg` install, set absolute
+`VIP_TEST_POSTGRES_BIN` and `VIP_TEST_PG_MODULE`, then run:
+`node tests/vip-readiness/employee-credit/rehearse_employee_credit.mjs`.
+It reads the adjacent `credit-rehearsal` fixtures, creates an authenticated
+temporary loopback cluster, and never reads a production URL. PostgreSQL 17.12:
+11 scenario groups passed, including two concurrent local connections. The
+definer helpers run under a fixture owner; any real promotion requires a
+separately reviewed non-login owner and least-privilege grants, reconciled
+against the target catalog. Request expiry plus the approved debt guard's
+time window must be checked end-to-end before changing real conditions.
