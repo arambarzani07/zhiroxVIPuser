@@ -21,6 +21,8 @@ on:
       - 'test/owner_permission_catalog_layout_test.dart'
       - 'lib/widgets/zhirox_shell.dart'
       - 'test/owner_navigation_rtl_test.dart'
+      - 'lib/widgets/owner_push_route_gate.dart'
+      - 'test/owner_push_route_gate_test.dart'
       - '.github/workflows/owner-navigation-regression.yml'
       - '.github/workflows/ios-unsigned-ipa.yml'
       - 'scripts/resolve_owner_build.py'
