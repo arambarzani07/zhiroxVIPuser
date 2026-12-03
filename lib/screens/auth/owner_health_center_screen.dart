@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:zhirox/utils/owner_date_time.dart';
+import 'package:zhirox/utils/owner_health_assessment.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:zhirox/services/pb_service.dart';
 import 'package:zhirox/utils/constants.dart';
@@ -21,15 +22,12 @@ class _OwnerHealthCenterScreenState extends State<OwnerHealthCenterScreen> {
   bool _loading = true;
   String? _error;
 
-  int _asInt(dynamic value) =>
-      value is num ? value.toInt() : int.tryParse('${value ?? 0}') ?? 0;
-
-  double _asDouble(dynamic value) =>
-      value is num ? value.toDouble() : double.tryParse('${value ?? 0}') ?? 0;
-
+  String _count(dynamic value) =>
+      OwnerHealthAssessment.count(value)?.toString() ?? 'نادیار';
 
   String _money(dynamic value) {
-    final n = _asDouble(value);
+    final n = value is num ? value : num.tryParse(value?.toString() ?? '');
+    if (n == null || !n.isFinite) return 'نادیار';
     return "${NumberFormat('#,##0', 'en').format(n)} د.ع";
   }
 
@@ -139,6 +137,8 @@ class _OwnerHealthCenterScreenState extends State<OwnerHealthCenterScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
+                      _assessmentPanel(context),
+                      const SizedBox(height: 14),
                       Wrap(
                         spacing: 10,
                         runSpacing: 10,
@@ -146,37 +146,17 @@ class _OwnerHealthCenterScreenState extends State<OwnerHealthCenterScreen> {
                           _metric(
                             context,
                             'پاشەکەوتی نوێ',
-                            _asInt(_health['backup_fresh_tenants']).toString(),
+                            _count(_health['backup_fresh_tenants']),
                             Icons.cloud_done_outlined,
-                            good: _asInt(_health['backup_stale_tenants']) == 0,
-                          ),
-                          _metric(
-                            context,
-                            'پاشەکەوت کۆن/نییە',
-                            _asInt(_health['backup_stale_tenants']).toString(),
-                            Icons.cloud_off_outlined,
-                            good: _asInt(_health['backup_stale_tenants']) == 0,
-                          ),
-                          _metric(
-                            context,
-                            'پارەدانی چاوەڕوان',
-                            _asInt(_health['billing_pending_30d']).toString(),
-                            Icons.hourglass_bottom_rounded,
-                            good: _asInt(_health['billing_pending_30d']) == 0,
-                          ),
-                          _metric(
-                            context,
-                            'پارەدانی شکست‌هێناو',
-                            _asInt(_health['billing_failed_30d']).toString(),
-                            Icons.error_outline_rounded,
-                            good: _asInt(_health['billing_failed_30d']) == 0,
+                            good: OwnerHealthAssessment.count(_health['backup_stale_tenants']) == 0 &&
+                                OwnerHealthAssessment.count(_health['backup_fresh_tenants']) != null,
                           ),
                           _metric(
                             context,
                             'داهاتی ٣٠ ڕۆژ',
                             _money(_health['platform_revenue_30d_iqd']),
                             Icons.payments_outlined,
-                            good: true,
+                            good: _money(_health['platform_revenue_30d_iqd']) != 'نادیار',
                           ),
                         ],
                       ),
@@ -193,12 +173,6 @@ class _OwnerHealthCenterScreenState extends State<OwnerHealthCenterScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            _row(
-                              Icons.storage_rounded,
-                              'داتابەیس',
-                              'بەردەست',
-                              Colors.green,
-                            ),
                             _row(
                               Icons.backup_outlined,
                               'کۆتا پاشەکەوت',
@@ -220,7 +194,7 @@ class _OwnerHealthCenterScreenState extends State<OwnerHealthCenterScreen> {
                             _row(
                               Icons.storefront_outlined,
                               'مارکێتی چالاک',
-                              _asInt(_health['active_tenants']).toString(),
+                              _count(_health['active_tenants']),
                               null,
                             ),
                           ],
@@ -272,6 +246,70 @@ class _OwnerHealthCenterScreenState extends State<OwnerHealthCenterScreen> {
                     ],
                   ),
                 ),
+    );
+  }
+
+  Widget _assessmentPanel(BuildContext context) {
+    final assessment = OwnerHealthAssessment.fromOverview(_health);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return AppSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('شیکاری دۆخی سیستەم',
+            textAlign: TextAlign.right,
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const SizedBox(height: 6),
+          Text(
+            'پێویستی بە پشکنین: ${assessment.attentionCount} · نادیار: ${assessment.unknownCount}',
+            textAlign: TextAlign.right,
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'کۆتا پشکنینی سێرڤەر: ${assessment.checkedAt == null ? 'نادیار' : ownerDateTime(_health['checked_at'])}',
+            textAlign: TextAlign.right,
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          for (final finding in assessment.findings) ...[
+            const Divider(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  switch (finding.level) {
+                    OwnerHealthLevel.attention => Icons.warning_amber_rounded,
+                    OwnerHealthLevel.unknown => Icons.help_outline_rounded,
+                    OwnerHealthLevel.clear => Icons.check_circle_outline_rounded,
+                  },
+                  color: switch (finding.level) {
+                    OwnerHealthLevel.attention => Colors.orange,
+                    OwnerHealthLevel.unknown => scheme.onSurfaceVariant,
+                    OwnerHealthLevel.clear => Colors.green,
+                  },
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(finding.label, textAlign: TextAlign.right,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(finding.detail, textAlign: TextAlign.right,
+                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.6)),
+                  ],
+                )),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text('ئەم شیکارییە تەنها لەسەر پێوەرە بەردەستەکانە؛ هیچ فرمانێکی خۆکار جێبەجێ ناکات.',
+            textAlign: TextAlign.right,
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+        ],
+      ),
     );
   }
 

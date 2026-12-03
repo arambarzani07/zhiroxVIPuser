@@ -28,6 +28,7 @@ import 'package:zhirox/widgets/app_design.dart';
 import 'package:zhirox/widgets/dashboard_design.dart';
 import 'package:zhirox/widgets/zhirox_shell.dart';
 import 'package:zhirox/services/app_update_service.dart';
+import 'package:zhirox/utils/owner_command_matcher.dart';
 
 
 class OwnerDashboard extends StatefulWidget {
@@ -60,7 +61,7 @@ class _OwnerDashboardState extends State<OwnerDashboard> {
       pages: [
         widget.home ?? _CommandHome(onSelect: _select),
         _visited.contains(1) ? const _OwnerDirectory(title: 'چاودێری', entries: _monitoring) : const SizedBox.shrink(),
-        _visited.contains(2) ? const _OwnerDirectory(title: 'فرماندەیی', entries: _commands) : const SizedBox.shrink(),
+        _visited.contains(2) ? const _OwnerCommandCenter() : const SizedBox.shrink(),
         _visited.contains(3) ? const _OwnerSettings() : const SizedBox.shrink(),
       ],
       destinations: const [
@@ -205,6 +206,93 @@ class _CommandHome extends StatelessWidget {
               const SizedBox(height: 6),
               Text('وەشان ${AppUpdateService.currentBuild}', textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Local command discovery opens existing protected screens only.
+/// It never interprets free text as executable SQL or changes platform state.
+class _OwnerCommandCenter extends StatefulWidget {
+  const _OwnerCommandCenter();
+
+  @override
+  State<_OwnerCommandCenter> createState() => _OwnerCommandCenterState();
+}
+
+class _OwnerCommandCenterState extends State<_OwnerCommandCenter> {
+  final _controller = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final targets = <_OwnerEntry>[
+      ..._monitoring, ..._markets, ..._accounts, ..._security, ..._commands,
+      ..._automation,
+      const _OwnerEntry('کۆنترۆڵی داتابەیس', Icons.storage_rounded, _backup),
+      const _OwnerEntry('نوێکردنەوەی سیستەم', Icons.sync_rounded, _update),
+    ];
+    final hasQuery = _query.trim().isNotEmpty;
+    final visible = hasQuery
+        ? targets.where((entry) => OwnerCommandMatcher.matches(_query, entry.label)).toList()
+        : _commands;
+    return Scaffold(
+      body: SafeArea(
+        child: DashboardContent(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              const DashboardHero(title: 'فرماندەیی', subtitle: 'گەڕان و دەستگەیشتنی خێرا بە کۆنترۆڵەکان'),
+              const SizedBox(height: 16),
+              TextField(
+                key: const ValueKey('owner-command-query'),
+                controller: _controller,
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.right,
+                textInputAction: TextInputAction.search,
+                onChanged: (value) => setState(() => _query = value),
+                decoration: InputDecoration(
+                  labelText: 'فرمان یان ناوی بەش بنووسە',
+                  hintText: 'پاشەکەوت، مارکێت، ئاسایش...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: hasQuery ? IconButton(
+                    tooltip: 'سڕینەوەی گەڕان',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _controller.clear();
+                      setState(() => _query = '');
+                    },
+                  ) : null,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'ئەم بەشە تەنها کۆنترۆڵی پەیوەندیدار دەکاتەوە؛ هیچ فرمانێکی گۆڕینی داتا خۆکار جێبەجێ ناکات.',
+                textAlign: TextAlign.right,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              if (hasQuery)
+                Text('ئەنجامەکان: ${visible.length}', textAlign: TextAlign.right,
+                    style: Theme.of(context).textTheme.titleSmall),
+              if (hasQuery && visible.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('هیچ کۆنترۆڵێکی پەیوەندیدار نەدۆزرایەوە. وشەیەکی تر تاقی بکەرەوە.', textAlign: TextAlign.right),
+                ),
+              for (final entry in visible)
+                _CommandRow(id: entry.label, label: entry.label, icon: entry.icon,
+                  onTap: () => _open(context, entry.page)),
             ],
           ),
         ),

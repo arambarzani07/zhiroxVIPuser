@@ -18,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -29,6 +30,19 @@ class _LoginScreenState extends State<LoginScreen> {
   String _friendlyLoginError(Object error) {
     final raw = error.toString().toLowerCase();
     final original = error.toString();
+    if (error is String) {
+      const safeProviderMessages = {
+        '٣ جار وشەی نهێنیت بە هەڵە داخڵ کرد. بۆ ماوەی ٣ خولەک ڕاگیرایت.',
+        'پەیوەندی بە سێرڤەر نەکرا. تکایە ئینتەرنێت بپشکنە و دووبارە هەوڵ بدە.',
+      };
+      if (safeProviderMessages.contains(error) ||
+          RegExp(r'^تکایە [0-9]+:[0-9]{2} خولەک چاوەڕێ بکە$').hasMatch(error)) {
+        return error;
+      }
+      if (error == 'وشەی نهێنی یان ژمارە مۆبایل هەڵەیە') {
+        return 'ئیمەیل یان وشەی نهێنی هەڵەیە.';
+      }
+    }
     if (original.contains('تەنها خاوەنی سیستەم')) {
       return 'تەنها خاوەنی سیستەم دەتوانێت لەم ئەپە بچێتە ژوورەوە.';
     }
@@ -58,18 +72,23 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    final auth = context.read<AuthProvider>();
+    if (_submitting || auth.isLoading) return;
     final form = _formKey.currentState;
     if (form == null || !form.validate()) return;
 
-    FocusScope.of(context).unfocus();
+    _submitting = true;
     try {
-      await context.read<AuthProvider>().login(
+      FocusScope.of(context).unfocus();
+      await auth.login(
         _phoneController.text.trim(),
         _passwordController.text,
       );
     } catch (e) {
       if (!mounted) return;
       AppHelpers.showSnackBar(context, _friendlyLoginError(e), isError: true);
+    } finally {
+      _submitting = false;
     }
   }
 

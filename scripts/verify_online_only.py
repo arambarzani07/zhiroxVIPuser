@@ -682,9 +682,17 @@ if edition == 'owner-source':
     if 'RegisterAdminScreen' in login_source or 'register_admin_screen.dart' in login_source:
         fail('lib/screens/auth/login_screen.dart: Owner logged-out login must not open RegisterAdminScreen directly')
     owner_dashboard = (LIB / 'screens/auth/owner_dashboard.dart').read_text(encoding='utf-8')
-    for required in ("package:zhirox/screens/auth/admin_management_screen.dart", 'const AdminManagementScreen()'):
-        if required not in owner_dashboard:
-            fail(f'lib/screens/auth/owner_dashboard.dart: protected management marker missing: {required}')
+    # The immutable Owner destination registry uses implicit const constructors.
+    # Require exactly one management screen and a wired market directory entry.
+    if "package:zhirox/screens/auth/admin_management_screen.dart" not in owner_dashboard:
+        fail('lib/screens/auth/owner_dashboard.dart: protected management import missing')
+    if len(re.findall(r'\bAdminManagementScreen\s*\(', owner_dashboard)) != 1:
+        fail('lib/screens/auth/owner_dashboard.dart: exactly one protected management destination required')
+    market_registry = re.search(r'const\s+_markets\s*=\s*\[(.*?)\];', owner_dashboard, re.S)
+    if not market_registry or not re.search(r'_OwnerEntry\([^\n]*\bAdminManagementScreen\s*\(\s*\)', market_registry.group(1)):
+        fail('lib/screens/auth/owner_dashboard.dart: protected management destination missing from market registry')
+    if 'entries: _markets' not in owner_dashboard or '_open(context, entry.page)' not in owner_dashboard:
+        fail('lib/screens/auth/owner_dashboard.dart: protected market navigation is not wired')
     owner_management = (LIB / 'screens/auth/admin_management_screen.dart').read_text(encoding='utf-8')
     # Logout lives in Owner settings; market management must not duplicate it.
     for required in (

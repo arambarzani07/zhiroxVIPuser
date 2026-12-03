@@ -5,9 +5,18 @@ import 'package:zhirox/screens/auth/owner_critical_alerts_screen.dart';
 import 'package:zhirox/services/notification_service.dart';
 
 class OwnerPushRouteGate extends StatefulWidget {
-  const OwnerPushRouteGate({super.key, required this.child});
+  const OwnerPushRouteGate({
+    super.key,
+    required this.child,
+    this.clicks,
+    this.takePendingClick,
+    this.criticalAlertsBuilder,
+  });
 
   final Widget child;
+  final Stream<Map<String, dynamic>>? clicks;
+  final Map<String, dynamic>? Function()? takePendingClick;
+  final WidgetBuilder? criticalAlertsBuilder;
 
   @override
   State<OwnerPushRouteGate> createState() => _OwnerPushRouteGateState();
@@ -20,13 +29,20 @@ class _OwnerPushRouteGateState extends State<OwnerPushRouteGate> {
   @override
   void initState() {
     super.initState();
-    _subscription = NotificationService.remoteNotificationClicks.listen((data) {
-      NotificationService.consumePendingRemoteClick();
+    final clicks =
+        widget.clicks ?? NotificationService.remoteNotificationClicks;
+    final takePending =
+        widget.takePendingClick ??
+        NotificationService.consumePendingRemoteClick;
+    _subscription = clicks.listen((data) {
+      if (!mounted) return;
+      takePending();
       _route(data);
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final pending = NotificationService.consumePendingRemoteClick();
+      if (!mounted) return;
+      final pending = takePending();
       if (pending != null) _route(pending);
     });
   }
@@ -56,13 +72,18 @@ class _OwnerPushRouteGateState extends State<OwnerPushRouteGate> {
       try {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => const OwnerCriticalAlertsScreen(),
+            builder:
+                widget.criticalAlertsBuilder ??
+                (_) => const OwnerCriticalAlertsScreen(),
           ),
         );
       } finally {
         _openingCriticalAlerts = false;
       }
     });
+    // Post-frame callbacks do not request a frame. A notification can arrive
+    // while idle or from a post-frame callback at startup.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
