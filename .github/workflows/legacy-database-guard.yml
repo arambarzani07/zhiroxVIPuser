@@ -1,0 +1,26 @@
+name: VIP legacy database guard
+on:
+  pull_request:
+    branches: [user-source, owner-source, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retired-backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python -m unittest discover -s scripts -p test_check_legacy_database_refs.py -v
+      - run: python -m unittest discover -s scripts -p test_retired_user_workflows.py -v
+      - run: node --test scripts/test-retired-compat-proxy.mjs
+      - name: Reject new or moved legacy references on a review branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python scripts/check_legacy_database_refs.py --baseline "$BASE_SHA"
+      - name: Require zero legacy references for cutover validation
+        if: github.event_name == 'workflow_dispatch'
+        run: python scripts/check_legacy_database_refs.py

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zhirox/services/credit_approval_rpc.dart';
 import 'package:zhirox/services/pb_service.dart';
 
 class AdvancedCustomerService {
@@ -242,16 +243,12 @@ class AdvancedCustomerService {
     String reason = '',
   }) async {
     await PBService.ensureInitialized();
-    final raw = await PBService.client.rpc(
-      'request_credit_approval',
-      params: {
-        'p_customer_id': customerId,
-        'p_debt_amount': debtAmount,
-        'p_projected_balance': projectedBalance,
-        'p_reason': reason.trim(),
-      },
+    return CreditApprovalRpc(PBService.client).request(
+      customerId: customerId,
+      debtAmount: debtAmount,
+      projectedBalance: projectedBalance,
+      reason: reason,
     );
-    return raw?.toString() ?? '';
   }
 
   static Future<bool> consumeCreditApproval(String requestId) async {
@@ -284,15 +281,11 @@ class AdvancedCustomerService {
     String note = '',
   }) async {
     await PBService.ensureInitialized();
-    final raw = await PBService.client.rpc(
-      'decide_credit_approval',
-      params: {
-        'p_request_id': requestId,
-        'p_decision': approve ? 'approved' : 'rejected',
-        'p_note': note.trim(),
-      },
+    return CreditApprovalRpc(PBService.client).decide(
+      requestId: requestId,
+      approve: approve,
+      note: note,
     );
-    return raw is Map ? Map<String, dynamic>.from(raw) : const {};
   }
 
   static Future<Map<String, dynamic>> getCashFlowForecast({

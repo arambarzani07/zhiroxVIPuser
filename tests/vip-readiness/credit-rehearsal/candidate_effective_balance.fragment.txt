@@ -1,0 +1,8 @@
+    begin
+      v_projected_balance := public.get_customer_effective_balance(new.customer_id) + new.amount;
+    exception when undefined_function then
+      raise exception 'credit_balance_unavailable' using errcode='55000';
+    end;
+    if v_projected_balance is null then
+      raise exception 'credit_balance_unavailable' using errcode='55000';
+    end if;

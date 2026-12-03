@@ -7,7 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_video/ffprobe_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import 'package:zhirox/services/pb_service.dart';
 
 class A11CameraConfig {
@@ -102,7 +102,7 @@ class A11CameraService {
       throw ArgumentError('Unsupported provider');
     }
     await PBService.ensureInitialized();
-    await Supabase.instance.client
+    await PBService.client
         .from('hikvision_market_config')
         .update({'capture_provider': provider})
         .eq('market_id', marketId);
@@ -110,7 +110,7 @@ class A11CameraService {
 
   Future<String?> currentProvider(String marketId) async {
     await PBService.ensureInitialized();
-    final row = await Supabase.instance.client
+    final row = await PBService.client
         .from('hikvision_market_config')
         .select('capture_provider')
         .eq('market_id', marketId)
@@ -227,11 +227,11 @@ class A11CameraService {
     final utc = transactionAt.toUtc();
     String two(int n) => n.toString().padLeft(2, '0');
     final path = '$marketId/${utc.year}/${two(utc.month)}/${two(utc.day)}/$sourceType/$sourceId-a$attemptGeneration-${DateTime.now().microsecondsSinceEpoch}.mp4';
-    await Supabase.instance.client.storage.from('transaction-camera-clips').uploadBinary(
+    await PBService.client.storage.from('transaction-camera-clips').uploadBinary(
       path, bytes,
       fileOptions: const FileOptions(contentType: 'video/mp4', upsert: false, cacheControl: '3600'),
     );
-    final completed = await Supabase.instance.client.rpc('a11_video_complete_v2_service', params: {
+    final completed = await PBService.client.rpc('a11_video_complete_v2_service', params: {
       'p_job_id': jobId,
       'p_attempt_token': attemptToken,
       'p_object_path': path,
@@ -251,7 +251,7 @@ class A11CameraService {
 
   Future<void> failJob({required String jobId, required String attemptToken, required Object error}) async {
     try {
-      await Supabase.instance.client.rpc('a11_video_fail_v2_service', params: {
+      await PBService.client.rpc('a11_video_fail_v2_service', params: {
         'p_job_id': jobId,
         'p_attempt_token': attemptToken,
         'p_error': error.toString(),

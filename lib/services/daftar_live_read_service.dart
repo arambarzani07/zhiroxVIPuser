@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zhirox/services/pb_service.dart';
 
 enum DaftarReadSource { live, mirror, zhiroxPrimary }
 
@@ -84,7 +85,7 @@ class DaftarLiveReadService {
     String operation, [
     Map<String, dynamic> params = const <String, dynamic>{},
   ]) async {
-    final client = Supabase.instance.client;
+    final client = PBService.client;
 
     Future<DaftarReadResponse<Map<String, dynamic>>> invokeOnce() async {
       final response = await client.functions.invoke(

@@ -28,10 +28,6 @@ Future<void> main() async {
       constraints: Constraints(networkType: NetworkType.connected),
     );
   } catch (_) {}
-  try {
-    await PBService.ensureInitialized();
-  } catch (_) {}
-  unawaited(A11CameraCoordinator.instance.start());
   runApp(const ZhiroxUserCameraBootstrap());
 }
 
@@ -39,7 +35,8 @@ class ZhiroxUserCameraBootstrap extends StatefulWidget {
   const ZhiroxUserCameraBootstrap({super.key});
 
   @override
-  State<ZhiroxUserCameraBootstrap> createState() => _ZhiroxUserCameraBootstrapState();
+  State<ZhiroxUserCameraBootstrap> createState() =>
+      _ZhiroxUserCameraBootstrapState();
 }
 
 class _ZhiroxUserCameraBootstrapState extends State<ZhiroxUserCameraBootstrap>
@@ -52,22 +49,37 @@ class _ZhiroxUserCameraBootstrapState extends State<ZhiroxUserCameraBootstrap>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
-      unawaited(_refreshRole());
-      unawaited(A11CameraCoordinator.instance.start());
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_refreshRole()));
+    unawaited(_startCameraBackend());
+  }
+
+  Future<void> _startCameraBackend() async {
+    try {
+      await PBService.ensureInitialized();
+      if (!mounted) return;
+      _authSub ??= PBService.client.auth.onAuthStateChange.listen((_) {
+        unawaited(_startCameraBackend());
+      });
+      await _refreshRole();
+      await A11CameraCoordinator.instance.start();
+    } catch (_) {
+      // The primary app shows its recoverable startup error. Optional camera
+      // controls stay closed and never obtain an unvalidated database client.
+    }
   }
 
   Future<void> _refreshRole() async {
     try {
-      final client = Supabase.instance.client;
+      final client = PBService.client;
       final user = client.auth.currentUser;
       if (user == null) {
         if (mounted && _admin) setState(() => _admin = false);
         return;
       }
-      final row = await client.from('profiles').select('role').eq('id', user.id).single();
+      final row = await client
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
       final isAdmin = row['role'] == 'admin';
       if (mounted && isAdmin != _admin) setState(() => _admin = isAdmin);
     } catch (_) {}
@@ -76,8 +88,7 @@ class _ZhiroxUserCameraBootstrapState extends State<ZhiroxUserCameraBootstrap>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(A11CameraCoordinator.instance.start());
-      unawaited(_refreshRole());
+      unawaited(_startCameraBackend());
     }
   }
 

@@ -44,12 +44,16 @@ class _RelationContext {
 
 /// Keeps the old PocketBase-shaped UI contract while Supabase handles all I/O.
 class SupabasePBCompat {
-  SupabasePBCompat({required this.ensureInitialized});
+  SupabasePBCompat({
+    required this.ensureInitialized,
+    required SupabaseClient Function() getClient,
+  }) : _getClient = getClient;
 
   final Future<void> Function() ensureInitialized;
+  final SupabaseClient Function() _getClient;
   final Map<String, RealtimeChannel> _channels = {};
 
-  SupabaseClient get _client => Supabase.instance.client;
+  SupabaseClient get _client => _getClient();
 
   SupabaseCollectionCompat collection(String name) =>
       SupabaseCollectionCompat(this, name);
@@ -520,7 +524,7 @@ class SupabaseCollectionCompat {
   final SupabasePBCompat _owner;
   final String logicalName;
 
-  SupabaseClient get _client => Supabase.instance.client;
+  SupabaseClient get _client => _owner._client;
   String get _table => _owner._tableFor(logicalName);
 
   Future<RecordModel> getOne(String id, {String? expand}) async {

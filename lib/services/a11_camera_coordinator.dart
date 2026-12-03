@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zhirox/services/a11_camera_service.dart';
 import 'package:zhirox/services/pb_service.dart';
 
@@ -36,7 +35,7 @@ class A11CameraCoordinator {
       if (!config.enabled || config.password.isEmpty) return;
       await camera.ensureBufferRunning();
 
-      final client = Supabase.instance.client;
+      final client = PBService.client;
       final user = client.auth.currentUser;
       if (user == null) return;
       if (_lastUserId != user.id || _marketId == null) {

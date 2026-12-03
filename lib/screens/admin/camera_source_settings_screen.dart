@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zhirox/services/pb_service.dart';
 import 'package:zhirox/services/a11_camera_coordinator.dart';
 import 'package:zhirox/services/a11_camera_service.dart';
 
@@ -44,7 +44,7 @@ class _CameraSourceSettingsScreenState extends State<CameraSourceSettingsScreen>
 
   Future<void> _load() async {
     try {
-      final client = Supabase.instance.client;
+      final client = PBService.client;
       final user = client.auth.currentUser;
       if (user == null) return;
       final profile = await client

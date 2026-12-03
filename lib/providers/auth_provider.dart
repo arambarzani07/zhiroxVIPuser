@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:zhirox/services/auth_work_fence.dart';
 import 'package:zhirox/services/startup_deadline.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb;
 import 'package:pocketbase/pocketbase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zhirox/services/pb_service.dart';
@@ -10,8 +10,10 @@ import 'package:zhirox/features/expiry/expiry_reminder_service.dart';
 import 'package:zhirox/features/expiry/expiry_catalog_service.dart';
 
 class AuthProvider extends ChangeNotifier {
+  final _authWork = AuthWorkFence();
   RecordModel? _user;
   bool _isLoading = false;
+  bool _isLoggingOut = false;
   bool _isInitializing = true;
   bool _disposed = false;
   String? _initializationError;
@@ -29,7 +31,7 @@ class AuthProvider extends ChangeNotifier {
 
   RecordModel? get user => _user;
   bool get isLoggedIn => _user != null;
-  bool get isLoading => _isLoading;
+  bool get isLoading => _isLoading || _isLoggingOut;
   bool get isInitializing => _isInitializing;
   String get userRole => _user?.getStringValue('role') ?? '';
   String get userId => _user?.id ?? '';
@@ -152,6 +154,7 @@ class AuthProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _authWork.rotateSession();
     _deviceAuthorizationTimer?.cancel();
     _deviceAuthorizationTimer = null;
     final current = _user;
@@ -164,11 +167,18 @@ class AuthProvider extends ChangeNotifier {
   void _subscribeToUserChanges() {
     final current = _user;
     if (current == null) return;
+    final session = _authWork.session;
 
     unawaited(
       PBService.pb.collection('users').subscribe(current.id, (event) async {
-        if (_disposed || event.record == null) return;
-        final updated = event.record!;
+        final updated = event.record;
+        if (!_authWork.ownsSession(session) ||
+            _user?.id != current.id ||
+            updated == null ||
+            updated.id != current.id) {
+          return;
+        }
+        _authWork.invalidateProfileReads();
         final role = updated.getStringValue('role');
         final active = updated.getBoolValue('active');
         final approved = updated.getBoolValue('approved');
@@ -185,13 +195,12 @@ class AuthProvider extends ChangeNotifier {
     );
   }
 
-  Future<void> _clearLocalUser() async {
+  Future<void> _clearExpirySchedules() async {
     if (!kIsWeb) {
       try {
         await ExpiryReminderService.clearDeviceSchedules();
       } catch (_) {}
     }
-    _user = null;
   }
 
   Future<void> _refreshExpiryReminders() async {
@@ -199,10 +208,15 @@ class AuthProvider extends ChangeNotifier {
     if (userRole != 'admin' && userRole != 'employee') return;
     final tenant = adminId;
     final actor = userId;
+    final session = _authWork.session;
     try {
       if (!await ExpiryReminderService.enabled(tenant, actor)) return;
       final arrivals = await ExpiryCatalogService.arrivals(tenant);
-      if (userId != actor || adminId != tenant) return;
+      if (!_authWork.ownsSession(session) ||
+          userId != actor ||
+          adminId != tenant) {
+        return;
+      }
       await ExpiryReminderService.refresh(
         tenant: tenant,
         user: actor,
@@ -229,15 +243,18 @@ class AuthProvider extends ChangeNotifier {
     return generated;
   }
 
-  Future<void> _enforceAdminDeviceAuthorization() async {
-    final current = _user;
-    if (current == null ||
-        userRole != 'admin' ||
+  Future<void> _enforceAdminDeviceAuthorization(
+    RecordModel current,
+    Object session,
+  ) async {
+    if (!_authWork.ownsSession(session) ||
+        current.getStringValue('role') != 'admin' ||
         current.getBoolValue('is_system_owner')) {
       return;
     }
 
     final deviceId = await _getOrCreatePlatformDeviceId();
+    if (!_authWork.ownsSession(session)) return;
     final state = await PBService.registerPlatformAdminDevice(deviceId);
     if (state['allowed'] == true) return;
 
@@ -257,40 +274,42 @@ class AuthProvider extends ChangeNotifier {
       return;
     }
 
+    final session = _authWork.session;
     _deviceAuthorizationTimer = Timer.periodic(const Duration(minutes: 5), (
       _,
     ) async {
+      if (!_authWork.ownsSession(session)) return;
+      final latest = _user;
+      if (latest == null || latest.id != current.id) return;
       try {
-        await _enforceAdminDeviceAuthorization();
+        await _enforceAdminDeviceAuthorization(latest, session);
       } catch (error) {
         final text = error.toString();
         final blocked =
             text.contains('چاوەڕێی پەسەندکردنی') ||
             text.contains('لەلایەن خاوەنی سیستەمەوە ڕاگیراوە');
-        if (!blocked || _disposed) return;
+        if (!blocked || !_authWork.ownsSession(session)) return;
         await logout();
       }
     });
   }
 
-  Future<void> _validateSubscription() async {
-    final current = _user;
-    if (current == null) return;
-
+  Future<void> _validateSubscription(RecordModel current) async {
+    final role = current.getStringValue('role');
     if (!current.getBoolValue('active')) {
       throw 'ئەم هەژمارە ناچالاک کراوە';
     }
-    if (userRole == 'customer' && !current.getBoolValue('approved')) {
+    if (role == 'customer' && !current.getBoolValue('approved')) {
       throw 'ئەم هەژمارە هێشتا پەسەند نەکراوە';
     }
 
-    if (userRole == 'admin') {
+    if (role == 'admin') {
       // Expired admins remain authenticated only so the app can present the
       // restricted subscription-payment screen. Main blocks dashboard access.
       return;
     }
 
-    if (userRole == 'employee' || userRole == 'customer') {
+    if (role == 'employee' || role == 'customer') {
       final aId = current.getStringValue('admin_id');
       if (aId.isEmpty) return;
       final admin = await PBService.getUser(aId);
@@ -302,17 +321,35 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshCurrentProfile() async {
+  Future<void> refreshCurrentProfile() => _refreshProfile(validate: false);
+
+  Future<void> _refreshProfile({required bool validate}) async {
     final current = _user;
-    if (current == null) return;
-    _user = await PBService.getUser(current.id);
-    if (!_disposed) notifyListeners();
+    if (current == null || _disposed) return;
+    final session = _authWork.session;
+    final read = _authWork.beginProfileRead();
+    bool isCurrent() =>
+        _authWork.ownsProfileRead(session, read) && _user?.id == current.id;
+
+    final updated = await PBService.getUser(current.id);
+    if (!isCurrent() || updated.id != current.id) return;
+    if (validate) {
+      await _validateSubscription(updated);
+      if (!isCurrent()) return;
+      await _enforceAdminDeviceAuthorization(updated, session);
+      if (!isCurrent()) return;
+    }
+    _user = updated;
+    notifyListeners();
   }
 
   Future<void> _loadSavedUser() async {
+    _authWork.rotateSession();
+    final sessionTicket = _authWork.session;
     final deadline = StartupDeadline(const Duration(seconds: 20));
     try {
       await deadline.run(PBService.ensureInitialized());
+      if (!_authWork.ownsSession(sessionTicket)) return;
       final authUser = PBService.client.auth.currentUser;
       final session = PBService.client.auth.currentSession;
       if (authUser == null || session == null) {
@@ -322,14 +359,25 @@ class AuthProvider extends ChangeNotifier {
 
       // Remain behind the startup gate until all online checks succeed.
       // A timeout must not destroy the saved session or expose an unchecked user.
-      _user = await deadline.run(PBService.getUser(authUser.id));
-      await deadline.run(_validateSubscription());
-      await deadline.run(_enforceAdminDeviceAuthorization());
-      if (_disposed) return;
+      final user = await deadline.run(PBService.getUser(authUser.id));
+      if (!_authWork.ownsSession(sessionTicket)) return;
+      if (user.id != authUser.id) {
+        throw StateError('Saved profile does not match the signed-in account.');
+      }
+      await deadline.run(_validateSubscription(user));
+      if (!_authWork.ownsSession(sessionTicket)) return;
+      await deadline.run(_enforceAdminDeviceAuthorization(user, sessionTicket));
+      if (!_authWork.ownsSession(sessionTicket) ||
+          PBService.client.auth.currentUser?.id != authUser.id) {
+        return;
+      }
+      _user = user;
       _subscribeToUserChanges();
       _startDeviceAuthorizationHeartbeat();
       unawaited(_refreshExpiryReminders());
     } catch (error) {
+      if (!_authWork.ownsSession(sessionTicket)) return;
+      _authWork.rotateSession();
       _user = null;
       _initializationError = error is String
           ? error
@@ -341,13 +389,8 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> refreshUser() async {
-    final current = _user;
-    if (current == null) return;
     try {
-      _user = await PBService.getUser(current.id);
-      await _validateSubscription();
-      await _enforceAdminDeviceAuthorization();
-      if (!_disposed) notifyListeners();
+      await _refreshProfile(validate: true);
     } catch (_) {}
   }
 
@@ -392,31 +435,58 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> login(String phone, String password) async {
-    if (_isLoading) return;
+    if (isLoading || _disposed || _isInitializing) return;
+    _authWork.rotateSession();
+    final session = _authWork.session;
     _isLoading = true;
     notifyListeners();
+    Future<void> Function()? discardAttempt;
+    var accepted = false;
 
     try {
       await _checkLockout();
-      // Dart's Future.timeout bounds the spinner even when Supabase Auth
-      // or the database does not return (e.g. HTTP 504).
-      final user = await PBService.login(phone, password)
-          .timeout(const Duration(seconds: 25));
-      _user = user;
-      await _validateSubscription().timeout(const Duration(seconds: 15));
-      await _enforceAdminDeviceAuthorization()
+      if (!_authWork.ownsSession(session)) return;
+      final user = await PBService.login(
+        phone,
+        password,
+        isCurrent: () => _authWork.ownsSession(session),
+        onSessionIssued: (discard) => discardAttempt = discard,
+      );
+      if (!_authWork.ownsSession(session)) return;
+      if (PBService.client.auth.currentUser?.id != user.id) {
+        throw StateError('The signed-in account changed.');
+      }
+      await _validateSubscription(user).timeout(const Duration(seconds: 15));
+      if (!_authWork.ownsSession(session)) return;
+      await _enforceAdminDeviceAuthorization(user, session)
           .timeout(const Duration(seconds: 15));
+      if (!_authWork.ownsSession(session)) return;
+      if (PBService.client.auth.currentUser?.id != user.id) {
+        throw StateError('The signed-in account changed.');
+      }
+      _user = user;
       _subscribeToUserChanges();
       _startDeviceAuthorizationHeartbeat();
       unawaited(_refreshExpiryReminders());
+      accepted = true;
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(kFailedAttemptsKey);
-      await prefs.remove(kLockoutTimeKey);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_authWork.ownsSession(session)) {
+          await prefs.remove(kFailedAttemptsKey);
+          await prefs.remove(kLockoutTimeKey);
+        }
+      } catch (_) {
+        // A local counter write must not invalidate a validated sign-in.
+      }
     } on TimeoutException {
+      if (!_authWork.ownsSession(session)) return;
+      _authWork.rotateSession();
       _user = null;
       throw 'سێرڤەر لە ماوەی دیاریکراودا وەڵامی نەدایەوە. دووبارە هەوڵ بدە.';
     } catch (error) {
+      if (!_authWork.ownsSession(session)) return;
+      _authWork.rotateSession();
       // Never expose a partially validated account when a later check fails.
       _user = null;
       if (_isCredentialError(error)) {
@@ -424,18 +494,25 @@ class AuthProvider extends ChangeNotifier {
       }
       rethrow;
     } finally {
+      if (!accepted) await discardAttempt?.call();
       _isLoading = false;
       if (!_disposed) notifyListeners();
     }
   }
 
   Future<void> logout() async {
+    if (_isLoggingOut || _disposed) return;
+    _authWork.rotateSession();
+    _isLoggingOut = true;
+    _user = null;
     _deviceAuthorizationTimer?.cancel();
     _deviceAuthorizationTimer = null;
+    notifyListeners();
     try {
       await PBService.logout();
     } finally {
-      await _clearLocalUser();
+      await _clearExpirySchedules();
+      _isLoggingOut = false;
       if (!_disposed) notifyListeners();
     }
   }

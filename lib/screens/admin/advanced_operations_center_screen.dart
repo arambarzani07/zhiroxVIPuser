@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:zhirox/screens/shared/user_profile_screen.dart';
 import 'package:zhirox/services/advanced_customer_service.dart';
+import 'package:zhirox/services/credit_approval_rpc.dart';
+import 'package:zhirox/services/credit_inbox_status.dart';
 import 'package:zhirox/services/scheduled_report_export_service.dart';
 import 'package:zhirox/utils/helpers.dart';
 import 'package:zhirox/widgets/app_design.dart';
@@ -111,7 +113,12 @@ class _AdvancedOperationsCenterScreenState
       if (mounted) {
         AppHelpers.showSnackBar(
           context,
-          AppHelpers.backendErrorMessage(e, fallback: 'کردارەکە سەرکەوتوو نەبوو.'),
+          e is CreditApprovalFailure
+              ? e.message
+              : AppHelpers.backendErrorMessage(
+                  e,
+                  fallback: 'کردارەکە سەرکەوتوو نەبوو.',
+                ),
           isError: true,
         );
       }
@@ -456,7 +463,7 @@ class _AdvancedOperationsCenterScreenState
         itemCount: _approvals.length,
         itemBuilder: (context, i) {
           final r = _approvals[i];
-          final pending = r['status'] == 'pending';
+          final status = CreditInboxStatus.fromApi(r['status']);
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: AppSurface(
@@ -472,9 +479,9 @@ class _AdvancedOperationsCenterScreenState
                       '${_money(r['debt_amount'])} • '
                       '${_int(r['approved_count'])}/${_int(r['required_approvals'])} پەسەند',
                     ),
-                    trailing: Chip(label: Text(r['status']?.toString() ?? '')),
+                    trailing: Chip(label: Text(status.label)),
                   ),
-                  if (pending)
+                  if (status.canDecide)
                     Row(
                       children: [
                         Expanded(
