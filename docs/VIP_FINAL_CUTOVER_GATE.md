@@ -36,11 +36,16 @@ disable backups, create IPAs, or bundle this change into a release.
   these source changes do not import account data or move legacy sessions.
 - A deployed FINAL Edge function slug does not prove an end-to-end flow with a
   migrated customer or token. Check push, manifest, setup and customer access
-  in an approved rehearsal. The USER draft does not reactivate the external
-  Daftar compatibility proxy or retarget the Hikvision gateway to an absent
-  hosted integration. Historical migrations and manually targeted workflows
-  still need separate review. Do not release until the missing financial
-  contracts and account/balance continuity are verified.
+  in an approved rehearsal. The USER draft closes the dormant external Daftar
+  compatibility routes without processing credentials or sending requests. It
+  retires the legacy-only external backup and the manual advanced-customer
+  deployment workflows; the retained stubs cannot connect or create backups.
+  Existing backups are not deleted.
+- The Hikvision gateway runtime, stored device endpoints and production
+  preflight remain separate blockers. A compatible hosted FINAL Hikvision
+  gateway was not verified, so this draft does not retarget or disable it.
+  Historical migrations still need separate review. Do not release until
+  the missing financial contracts and account/balance continuity are verified.
 
 ## Protection and ordering
 
