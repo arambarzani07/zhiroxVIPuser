@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "audit/vip-portal-20261203": false
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

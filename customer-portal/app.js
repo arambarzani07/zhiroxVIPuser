@@ -250,7 +250,7 @@ let activeToken = '';
 let vapidPublicKey = '';
 let nextOffset = 0;
 let currentPortalData = null;
-let portalLoadRevision=0,portalLoadsInFlight=0,autoDashboardBusy=false,portalInitialized=false,lastDashboardCheck=0;
+let portalLoadRevision=0,portalLoadsInFlight=0,latestFullLoad=0,portalLinkRejected=false,autoDashboardBusy=false,portalInitialized=false,lastDashboardCheck=0;
 let currentPeriodStatement = null;
 let currentStatementVisibleRows = [];
 let statementItemQuery = '';
@@ -1168,6 +1168,12 @@ async function loadNotificationHistoryImpl(credentials) {
 }
 
 function showLockedPortal() {
+  portalLinkRejected=true;
+  showPortalAccessState(false);
+}
+
+function showPortalAccessState(temporaryFailure) {
+  portalLoadRevision+=1;
   portalInitialized=false;
   portalAppEl.hidden = true;
   lockedStateEl.hidden = false;
@@ -1175,42 +1181,73 @@ function showLockedPortal() {
   marketBrandEl.textContent='ZHIROX';
   for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
   document.getElementById('portalHeaderActions').hidden = true;
-  accountBadgeEl.textContent = 'ڕاگیراو / نادروست';
+  accountBadgeEl.textContent = temporaryFailure ? 'پشکنین سەرکەوتوو نەبوو' : 'ڕاگیراو / نادروست';
   accountBadgeEl.classList.add('err');
-  setStatus('ئەم لینکە بەردەست نییە یان ڕاگیراوە.', 'err');
+  if (temporaryFailure) {
+    const heading = lockedStateEl.querySelector('h2');
+    const copy = lockedStateEl.querySelector('.state-copy');
+    if (heading) heading.textContent = 'هەژمارەکەت بار نەکرا';
+    if (copy) copy.textContent = 'پەیوەندیی ئینتەرنێت بپشکنە و دووبارە هەوڵ بدە. ئەمە بەو مانایە نییە کە لینکەکەت ڕاگیراوە.';
+    setStatus('نەتوانرا هەژمارەکەت بار بکرێت. دووبارە هەوڵ بدە.', 'err');
+  } else {
+    setStatus('ئەم لینکە بەردەست نییە یان ڕاگیراوە.', 'err');
+  }
 }
 
 async function loadPortal(offset = 0, append = false) {
+  if (portalLinkRejected) throw new Error('link_unavailable');
+  // Do not append a previous ledger page while its replacement is pending.
+  if (append && latestFullLoad===portalLoadRevision && latestFullLoad!==0) {
+    throw new Error('portal_load_superseded');
+  }
   const credentials = portalCredentials(offset);
-  if (!credentials) throw new Error('link_unavailable');
-  portalLoadRevision+=1;portalLoadsInFlight+=1;
-  try{
-  const data = await api(credentials);
+  if (!credentials) {
+    showLockedPortal();
+    throw new Error('link_unavailable');
+  }
+  const scope = JSON.stringify(credentials);
+  const revision = ++portalLoadRevision;
+  const isCurrent = () => revision===portalLoadRevision && scope===JSON.stringify(portalCredentials(offset));
+  if (!append) latestFullLoad=revision;
+  portalLoadsInFlight+=1;
+  let data;
+  try {
+    try {
+      data = await api(credentials);
+    } catch (error) {
+      if (!isCurrent()) throw new Error('portal_load_superseded');
+      if (error?.message==='link_unavailable') showLockedPortal();
+      throw error;
+    }
+    if (!isCurrent()) throw new Error('portal_load_superseded');
 
-  const marketName = typeof data.market_name === 'string' ? data.market_name.trim() : '';
-  const customerName = typeof data.customer_name === 'string' ? data.customer_name.trim() : '';
-  marketBrandEl.textContent = marketName || 'ZHIROX';
-  customerGreetingEl.textContent = customerName ? `بەخێربێیت، ${customerName}` : 'هەژماری کڕیار';
-  accountBadgeEl.textContent = 'هەژماری چالاک';
-  accountBadgeEl.classList.remove('err');
-  vapidPublicKey = typeof data.vapid_public_key === 'string' ? data.vapid_public_key : '';
+    const marketName = typeof data.market_name === 'string' ? data.market_name.trim() : '';
+    const customerName = typeof data.customer_name === 'string' ? data.customer_name.trim() : '';
+    marketBrandEl.textContent = marketName || 'ZHIROX';
+    customerGreetingEl.textContent = customerName ? `بەخێربێیت، ${customerName}` : 'هەژماری کڕیار';
+    accountBadgeEl.textContent = 'هەژماری چالاک';
+    accountBadgeEl.classList.remove('err');
+    vapidPublicKey = typeof data.vapid_public_key === 'string' ? data.vapid_public_key : '';
 
-  lockedStateEl.hidden = true;
-  document.getElementById('portalHeaderActions').hidden = false;
-  portalAppEl.hidden = false;
-  currentPortalData = data;
-  renderPrimaryBalance(data);
-  renderSummaryMetrics(data);
-  if(offset===0&&!append)renderMonthlyActivity(data);
-  renderAccountDetails(data);
-  renderAccountInsights(data);
-  renderRows(data.rows, append);
+    lockedStateEl.hidden = true;
+    document.getElementById('portalHeaderActions').hidden = false;
+    portalAppEl.hidden = false;
+    currentPortalData = data;
+    renderPrimaryBalance(data);
+    renderSummaryMetrics(data);
+    if(offset===0&&!append)renderMonthlyActivity(data);
+    renderAccountDetails(data);
+    renderAccountInsights(data);
+    renderRows(data.rows, append);
 
-  nextOffset = offset + (Array.isArray(data.rows) ? data.rows.length : 0);
-  loadMoreButton.hidden = data.has_more !== true;
-  lastDashboardCheck=Date.now();
-  return data;
-  }finally{portalLoadsInFlight-=1;}
+    nextOffset = offset + (Array.isArray(data.rows) ? data.rows.length : 0);
+    loadMoreButton.hidden = data.has_more !== true;
+    lastDashboardCheck=Date.now();
+    return data;
+  } finally {
+    if (latestFullLoad===revision) latestFullLoad=0;
+    portalLoadsInFlight-=1;
+  }
 }
 
 function mayAutoRefresh(s){return s.ready&&s.visible&&s.home&&s.online&&!s.dialog&&!s.printing&&!s.busy&&!s.autoBusy}
@@ -1222,10 +1259,14 @@ async function refreshDashboardIfDue(){
  autoDashboardBusy=true;lastDashboardCheck=Date.now();
  try{
   const data=await api(credentials);
-  if(revision!==portalLoadRevision||!mayAutoRefresh({...autoRefreshState(),autoBusy:false}))return;
+  if(revision!==portalLoadRevision||JSON.stringify(credentials)!==JSON.stringify(portalCredentials(0))||!mayAutoRefresh({...autoRefreshState(),autoBusy:false}))return;
   // Update only the visible dashboard; leave transaction pagination, filters, reports and preferences untouched.
   renderPrimaryBalance(data);renderSummaryMetrics(data);renderMonthlyActivity(data);renderAccountInsights(data);
- }catch(error){if(error?.message==='link_unavailable'&&revision===portalLoadRevision)showLockedPortal();else setStatus('نوێکردنەوەی خۆکار سەرکەوتوو نەبوو.','err');}
+ }catch(error){
+  if(revision!==portalLoadRevision||JSON.stringify(credentials)!==JSON.stringify(portalCredentials(0)))return;
+  if(error?.message==='link_unavailable')showLockedPortal();
+  else setStatus('نوێکردنەوەی خۆکار سەرکەوتوو نەبوو.','err');
+ }
  finally{autoDashboardBusy=false;}
 }
 async function refreshPortal() {
@@ -1233,15 +1274,20 @@ async function refreshPortal() {
   for (const button of buttons) button.disabled = true;
   try {
     const data = await loadPortal(0, false);
+    const revision = portalLoadRevision;
     configureNotificationExperience(data);
     await Promise.all([
       loadNotificationHistory(),
       loadNotificationPreferences(),
     ]);
-    setStatus('هەژمارەکەت نوێکرایەوە.', 'ok');
+    if (revision===portalLoadRevision) {
+      portalInitialized=true;
+      setStatus('هەژمارەکەت نوێکرایەوە.', 'ok');
+    }
   } catch (error) {
-    if(error?.message==='link_unavailable')showLockedPortal();
-    else setStatus('نوێکردنەوە سەرکەوتوو نەبوو.', 'err');
+    if (!['link_unavailable','portal_load_superseded'].includes(error?.message)) {
+      setStatus('نوێکردنەوە سەرکەوتوو نەبوو.', 'err');
+    }
   } finally {
     for (const button of buttons) button.disabled = false;
   }
@@ -2008,6 +2054,7 @@ async function initialize() {
     activeToken=resolveLinkToken();
     if(!activeToken&&!portalCredentials()){showLockedPortal();return;}
     const data = await loadPortal();
+    const revision = portalLoadRevision;
     initializeStatementDates();
     configureNotificationExperience(data);
     await Promise.all([
@@ -2015,6 +2062,7 @@ async function initialize() {
       loadNotificationPreferences(),
     ]);
 
+    if (revision!==portalLoadRevision) return;
     const deepLink = new URL(window.location.href);
     const requestedView = deepLink.searchParams.get('view');
     const notificationId = deepLink.searchParams.get('notification') || '';
@@ -2030,11 +2078,17 @@ async function initialize() {
     }
     if (eventId) await focusTransaction(eventId);
     if (receiptId) await openReceipt(receiptId);
+    if (portalLinkRejected) return;
     portalInitialized=true;
     if(window.isSecureContext&&'serviceWorker' in navigator){void navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});}
     setStatus('هەژمارەکەت ئامادەیە.', 'ok');
-  } catch (_) {
-    showLockedPortal();
+  } catch (error) {
+    if (error?.message==='portal_load_superseded') return;
+    if (error?.message==='link_unavailable') {
+      if (!portalLinkRejected) showLockedPortal();
+    } else if (!portalLinkRejected) {
+      showPortalAccessState(true);
+    }
   }
 }
 
@@ -2042,8 +2096,10 @@ loadMoreButton.addEventListener('click', async () => {
   loadMoreButton.disabled = true;
   try {
     await loadPortal(nextOffset, true);
-  } catch (_) {
-    setResult('نەتوانرا مامەڵەی زیاتر بهێنرێت. دووبارە هەوڵ بدە.', 'err');
+  } catch (error) {
+    if (!['link_unavailable','portal_load_superseded'].includes(error?.message)) {
+      setResult('نەتوانرا مامەڵەی زیاتر بهێنرێت. دووبارە هەوڵ بدە.', 'err');
+    }
   } finally {
     loadMoreButton.disabled = false;
   }

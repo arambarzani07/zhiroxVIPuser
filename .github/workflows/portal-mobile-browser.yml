@@ -27,6 +27,8 @@ jobs:
         run: node scripts/release-gate.cjs
       - name: Exercise actual service worker with isolated synthetic push events
         run: node customer-portal/tests/push-worker.cjs
+      - name: Check portal load races with synthetic responses
+        run: node --test customer-portal/tests/portal-load-races.cjs
       - name: Install pinned Playwright
         run: npm install --prefix "$RUNNER_TEMP/portal-browser" --no-audit --no-fund --ignore-scripts playwright@1.58.2
       - name: Install browser and system libraries
