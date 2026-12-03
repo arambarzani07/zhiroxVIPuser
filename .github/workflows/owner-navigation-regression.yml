@@ -9,6 +9,7 @@ on:
       - 'lib/screens/auth/login_screen.dart'
       - 'lib/providers/auth_provider.dart'
       - 'test/owner_login_boundary_test.dart'
+      - 'test/owner_login_feedback_test.dart'
       - 'lib/screens/auth/owner_permission_center_screen.dart'
       - 'lib/screens/auth/owner_entitlements_center_screen.dart'
       - 'lib/screens/auth/owner_market_permission_matrix_screen.dart'
