@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {verifyPostgrest} from './postgrest_contract.mjs';
 import {execFileSync, spawn} from 'node:child_process';
 import {randomBytes,randomInt} from 'node:crypto';
 import {once} from 'node:events';
@@ -242,6 +243,12 @@ try {
  assert.equal((await decide(unavailable)).status,'approved');
  pass('unavailable canonical balance fails closed; restoring it permits valid approval');
 
+ const postgrest=process.env.VIP_TEST_POSTGREST_BIN;
+ if(postgrest){
+  assert.ok(postgrest.startsWith('/'),'Use an absolute PostgREST binary path');
+  await elevate();
+  await verifyPostgrest({binary:postgrest,c,pgPort:port,admin,approver1,approver2,customer,foreignAdmin,pass});
+ }
  console.log('SCENARIO GROUPS PASSED:',passes);
 } catch(e){if(stderr)console.error(stderr);if(e.stderr)console.error(e.stderr.toString());throw e;}
 finally{

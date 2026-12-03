@@ -65,3 +65,14 @@ responses are reported as unconfirmed, never as success; failed or unconfirmed
 writes are not retried automatically. The tests do not connect to PostgREST,
 Supabase Auth, or production, and do not establish runtime database behavior.
 Run `flutter test test/credit_approval_rpc_test.dart` to reproduce.
+
+## Disposable PostgREST contract
+Set `VIP_TEST_POSTGREST_BIN` to an absolute path to a verified PostgREST
+binary before running the PostgreSQL rehearsal above. Without this variable
+only the 14 SQL scenario groups run. With PostgreSQL 17.12 and PostgREST
+16.6, all 17 groups passed: 14 SQL and three real HTTP groups. The server
+binds only to loopback and uses an ephemeral signing secret, synthetic JWT
+identities, and a dedicated unprivileged DB login. HTTP coverage includes
+anonymous denial, tenant isolation, named request/decision bodies, two votes,
+debt insertion and acknowledgment, expiry, and changed balance. This is
+not the hosted API endpoint, hosted sign-in, or physical iPhone verification.
