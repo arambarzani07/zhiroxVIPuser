@@ -14,6 +14,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: python -m unittest discover -s scripts -p test_check_legacy_database_refs.py -v
+      - run: python -m unittest discover -s scripts -p test_retired_migration_workflows.py -v
       - run: node --test scripts/test-retired-compat-proxy.mjs
       - name: Reject new or moved legacy references on a review branch
         if: github.event_name == 'pull_request'
