@@ -54,3 +54,14 @@ against the target catalog. The cutoff uses the same transaction clock as the
 legacy evaluator and debt guard. At exactly 24h the decision is denied
 without adding a vote; neither the evaluator nor the guard accepts the
 expired approval. A newly available canonical balance can be reviewed again.
+
+
+## User HTTP client contract
+The debt form and approval inbox share a typed credit RPC client. With the
+repository-pinned Supabase Dart SDK and mocked HTTP, the tests verify both POST
+paths and exact named JSON keys, a UUID request result, valid decision states,
+and short Sorani messages for known server errors. Unknown or malformed
+responses are reported as unconfirmed, never as success; failed or unconfirmed
+writes are not retried automatically. The tests do not connect to PostgREST,
+Supabase Auth, or production, and do not establish runtime database behavior.
+Run `flutter test test/credit_approval_rpc_test.dart` to reproduce.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:zhirox/screens/shared/user_profile_screen.dart';
 import 'package:zhirox/services/advanced_customer_service.dart';
+import 'package:zhirox/services/credit_approval_rpc.dart';
 import 'package:zhirox/services/scheduled_report_export_service.dart';
 import 'package:zhirox/utils/helpers.dart';
 import 'package:zhirox/widgets/app_design.dart';
@@ -111,7 +112,12 @@ class _AdvancedOperationsCenterScreenState
       if (mounted) {
         AppHelpers.showSnackBar(
           context,
-          AppHelpers.backendErrorMessage(e, fallback: 'کردارەکە سەرکەوتوو نەبوو.'),
+          e is CreditApprovalFailure
+              ? e.message
+              : AppHelpers.backendErrorMessage(
+                  e,
+                  fallback: 'کردارەکە سەرکەوتوو نەبوو.',
+                ),
           isError: true,
         );
       }

@@ -8,6 +8,7 @@ import 'package:zhirox/providers/auth_provider.dart';
 
 import 'package:zhirox/services/pb_service.dart';
 import 'package:zhirox/services/advanced_customer_service.dart';
+import 'package:zhirox/services/credit_approval_rpc.dart';
 import 'package:zhirox/services/notification_service.dart';
 import 'package:zhirox/services/receipt_settings_service.dart';
 import 'package:zhirox/utils/constants.dart';
@@ -1214,10 +1215,12 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
       if (mounted) {
         AppHelpers.showSnackBar(
           context,
-          AppHelpers.backendErrorMessage(
-            e,
-            fallback: 'نەتوانرا قەرزەکە پاشەکەوت بکرێت. دووبارە هەوڵ بدە.',
-          ),
+          e is CreditApprovalFailure
+              ? e.message
+              : AppHelpers.backendErrorMessage(
+                  e,
+                  fallback: 'نەتوانرا قەرزەکە پاشەکەوت بکرێت. دووبارە هەوڵ بدە.',
+                ),
           isError: true,
         );
       }
