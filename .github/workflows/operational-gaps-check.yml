@@ -30,4 +30,6 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      # Keep errors and warnings fatal; SDK deprecation notices are informational.
+      - run: flutter analyze --no-pub --no-fatal-infos
+      - run: flutter test --no-pub --reporter expanded
