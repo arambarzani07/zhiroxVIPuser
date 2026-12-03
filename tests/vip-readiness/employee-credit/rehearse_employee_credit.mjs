@@ -21,8 +21,8 @@ async function elevate(){await c.query("reset role; select set_config('fixture.u
 async function as(actor){await elevate();await c.query('set role authenticated');await c.query("select set_config('fixture.uid',$1,false)",[actor]);}
 async function scalar(sql,args=[]){return (await c.query(sql,args)).rows[0]?.value;}
 async function evaluate(cid,amount,projection){return scalar('select public.evaluate_customer_credit_policy($1,$2,$3) value',[cid,amount,projection]);}
-async function ask(cid,amount,projection){return scalar('select public.request_credit_approval($1,$2,$3) value',[cid,amount,projection]);}
-async function decide(req,choice='approved'){return scalar('select public.decide_credit_approval($1,$2) value',[req,choice]);}
+async function ask(cid,amount,projection){return scalar('select public.request_credit_approval(p_projected_balance=>$3,p_customer_id=>$1,p_debt_amount=>$2) value',[cid,amount,projection]);}
+async function decide(req,choice='approved'){return scalar('select public.decide_credit_approval(p_decision=>$2,p_request_id=>$1) value',[req,choice]);}
 async function consume(req){return scalar('select public.consume_credit_approval($1) value',[req]);}
 async function debt(cid,amount,days=0){
   return c.query('insert into public.debts(customer_id,amount,remaining,due_date) values($1,$2,$2,current_date+$3::int)',[cid,amount,days]);
@@ -190,6 +190,57 @@ try {
   assert.equal(await scalar('select count(*)::int value from public.credit_approval_decisions where request_id=$1',[race]),2);
  }finally{await c.query('rollback').catch(()=>{});await Promise.allSettled([worker.end(),monitor.end()]);}
  pass('two live local connections serialize voting and approve with exactly two votes');
+
+ // Baseline is the existing 24h creation window, not time since approval.
+ await as(admin);
+ const expiredPending=await ask(customer,110,425);
+ const valid=await ask(customer,111,426);
+ const expiredApproved=await ask(customer,112,427);
+ assert.equal((await decide(expiredApproved)).status,'approved');
+ await elevate();
+ await c.query('begin');
+ try {
+  await c.query("update public.credit_approval_requests set created_at=now()-interval '24 hours' where id in ($1,$2)",[expiredPending,expiredApproved]);
+  await c.query("update public.credit_approval_requests set created_at=now()-interval '24 hours'+interval '1 millisecond' where id=$1",[valid]);
+  await as(admin);
+  // Recover between expected PostgreSQL errors without advancing transaction time.
+  await c.query('savepoint before_vote');
+  await assert.rejects(decide(expiredPending),{code:'P0001',message:'credit_approval_expired'});
+  await c.query('rollback to before_vote');
+  assert.equal(await status(expiredPending),'pending');
+  assert.equal(await scalar('select count(*)::int value from public.credit_approval_decisions where request_id=$1',[expiredPending]),0);
+  assert.equal((await decide(valid)).status,'approved');
+  assert.equal((await evaluate(customer,111,426)).approved_request_id,valid);
+  assert.equal((await evaluate(customer,112,427)).decision,'approval_required');
+  await c.query('savepoint before_debt');
+  await assert.rejects(debt(customer,112),{code:'42501',message:'credit_approval_required'});
+  await c.query('rollback to before_debt');
+  assert.equal(await status(expiredApproved),'approved');
+ }finally{await c.query('rollback');}
+ pass('review, evaluator and guard agree at the exact 24h cutoff; expiry leaves state intact');
+
+ await as(approver1);
+ const stale=await ask(customer,201,516);
+ await as(approver2);
+ assert.equal((await decide(stale)).status,'pending');
+ await elevate();
+ await c.query("update public.fixture_general_payments set amount=amount+1 where customer_id=$1",[customer]);
+ await as(admin);
+ await assert.rejects(decide(stale),{code:'22023',message:'credit_projection_changed'});
+ assert.equal(await status(stale),'pending');
+ assert.equal(await scalar('select count(*)::int value from public.credit_approval_decisions where request_id=$1',[stale]),1);
+ assert.equal((await decide(stale,'rejected')).status,'rejected');
+ pass('balance change between reviews prevents approval; legitimate rejection still available');
+
+ const unavailable=await ask(customer,109,423);
+ await c.query("select set_config('fixture.balance_missing','yes',false)");
+ try{
+  await assert.rejects(decide(unavailable),{code:'55000',message:'credit_balance_unavailable'});
+  assert.equal(await status(unavailable),'pending');
+  assert.equal(await scalar('select count(*)::int value from public.credit_approval_decisions where request_id=$1',[unavailable]),0);
+ }finally{await c.query("select set_config('fixture.balance_missing','',false)");}
+ assert.equal((await decide(unavailable)).status,'approved');
+ pass('unavailable canonical balance fails closed; restoring it permits valid approval');
 
  console.log('SCENARIO GROUPS PASSED:',passes);
 } catch(e){if(stderr)console.error(stderr);if(e.stderr)console.error(e.stderr.toString());throw e;}

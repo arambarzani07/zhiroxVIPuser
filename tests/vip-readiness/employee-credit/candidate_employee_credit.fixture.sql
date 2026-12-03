@@ -67,6 +67,7 @@ declare
   v_approved integer;
   v_rejected integer;
   v_status text;
+  v_projection numeric;
 begin
   if v_actor is null or v_admin is null or (v_role is distinct from 'admin' and
      (v_role is distinct from 'employee' or private.employee_has_permission('can_set_debt_limit') is distinct from true)) then
@@ -81,8 +82,26 @@ begin
         where p.id=r.customer_id and p.admin_id=v_admin and p.role='customer')
   for update of r;
   if not found then raise exception 'request_not_found' using errcode='P0001'; end if;
+  -- Reuse the evaluator/guard's existing creation-based window, including
+  -- its exclusive upper bound. A decision does not extend eligibility.
+  if v_request.created_at <= now()-interval '24 hours' then
+    raise exception 'credit_approval_expired' using errcode='P0001';
+  end if;
   if v_request.required_approvals>1 and v_request.requested_by=v_actor then
     raise exception 'requester_cannot_self_approve' using errcode='42501';
+  end if;
+  if p_decision='approved' then
+    begin
+      v_projection := public.get_customer_effective_balance(v_request.customer_id)+v_request.debt_amount;
+    exception when undefined_function then
+      raise exception 'credit_balance_unavailable' using errcode='55000';
+    end;
+    if v_projection is null or v_projection::text in ('NaN','Infinity','-Infinity') then
+      raise exception 'credit_balance_unavailable' using errcode='55000';
+    end if;
+    if abs(v_projection-v_request.projected_balance)>=0.01 then
+      raise exception 'credit_projection_changed' using errcode='22023';
+    end if;
   end if;
   insert into public.credit_approval_decisions(request_id,actor_id,decision,note)
   values(p_request_id,v_actor,p_decision,left(coalesce(p_note,''),1000))

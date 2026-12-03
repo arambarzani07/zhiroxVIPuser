@@ -29,7 +29,7 @@ the credit workflow objects, so no hosted execution has been verified.
 | Action | Requirement |
 | --- | --- |
 | Request | Current, active, approved admin or employee with authoritative add-debt permission; same tenant/customer; eligible amount and current server-owned projection. |
-| Decide | Current, active, approved admin or employee with authoritative debt-limit permission; same tenant; pending valid request. |
+| Decide | Current, active, approved admin or employee with authoritative debt-limit permission; same tenant; pending request less than 24h old; approval requires a fresh server projection matching the request. Rejection remains available for a changed projection inside the window. |
 | One reviewer | Preserve existing one-stage administrator convention. |
 | Two reviewers | Two different authorized actors; requester cannot use self-review. A repeated vote is not an extra approval; rejection does not activate credit. |
 | Approval writes | No broad authenticated writes to approval tables. Review narrowly scoped owner/grants before any release. Do not widen RLS to make a fixture pass. |
@@ -47,8 +47,10 @@ With PostgreSQL 17 server binaries and a local Node `pg` install, set absolute
 `node tests/vip-readiness/employee-credit/rehearse_employee_credit.mjs`.
 It reads the adjacent `credit-rehearsal` fixtures, creates an authenticated
 temporary loopback cluster, and never reads a production URL. PostgreSQL 17.12:
-11 scenario groups passed, including two concurrent local connections. The
+14 scenario groups passed, including two concurrent local connections, exact 24h cutoff, changed balance between reviews, and unavailable balance. The tests invoke named SQL parameters; this is not a PostgREST transport test. The
 definer helpers run under a fixture owner; any real promotion requires a
 separately reviewed non-login owner and least-privilege grants, reconciled
-against the target catalog. Request expiry plus the approved debt guard's
-time window must be checked end-to-end before changing real conditions.
+against the target catalog. The cutoff uses the same transaction clock as the
+legacy evaluator and debt guard. At exactly 24h the decision is denied
+without adding a vote; neither the evaluator nor the guard accepts the
+expired approval. A newly available canonical balance can be reviewed again.
