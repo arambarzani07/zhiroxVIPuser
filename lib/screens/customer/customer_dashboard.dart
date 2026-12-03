@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pocketbase/pocketbase.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,7 @@ import 'package:zhirox/providers/auth_provider.dart';
 import 'package:zhirox/screens/shared/debt_detail_screen.dart';
 import 'package:zhirox/screens/shared/user_profile_screen.dart';
 import 'package:zhirox/services/pb_service.dart';
+import 'package:zhirox/services/customer_history_pager.dart';
 import 'package:zhirox/services/pdf_service.dart';
 import 'package:zhirox/utils/constants.dart';
 import 'package:zhirox/utils/helpers.dart';
@@ -25,7 +27,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
   // Active debts (not paid) - loaded all at once (usually few)
   List<RecordModel> _activeDebts = [];
   // History debts (paid) - loaded with pagination
-  List<RecordModel> _historyDebts = [];
+  final _history = CustomerHistoryPager<RecordModel>((record) => record.id);
   bool _isLoading = true;
   bool _loadInFlight = false;
   bool _printingStatement = false;
@@ -34,10 +36,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
   int _unreadCount = 0;
 
   // Pagination state for history
-  int _historyPage = 1;
-  bool _hasMoreHistory = true;
-  bool _isLoadingMore = false;
-  int _historyTotalItems = 0;
+  bool _historyPaginationFailed = false;
   static const int _pageSize = 20;
 
   // Scroll controller for pagination
@@ -52,11 +51,11 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
   String _marketName = '';
 
   List<RecordModel> get _filteredDebts {
-    return _selectedTab == 0 ? _activeDebts : _historyDebts;
+    return _selectedTab == 0 ? _activeDebts : _history.items;
   }
 
   int get _activeCount => _activeDebts.length;
-  int get _historyCount => _historyTotalItems;
+  int get _historyCount => _history.totalItems;
 
   double get _totalRemaining => _totalRemainingAmount;
 
@@ -78,6 +77,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final auth = Provider.of<AuthProvider>(context, listen: false);
       if (auth.user != null) {
         // Subscribe to debts changes
@@ -117,7 +117,12 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
 
   void _onScroll() {
     if (_selectedTab != 1) return; // Only paginate history tab
-    if (_isLoadingMore || !_hasMoreHistory) return;
+    if (_loadInFlight ||
+        _history.isLoadingMore ||
+        !_history.hasMore ||
+        _historyPaginationFailed ||
+        !_scrollController.hasClients)
+      return;
 
     final maxScroll = _scrollController.position.maxScrollExtent;
     final currentScroll = _scrollController.position.pixels;
@@ -132,11 +137,12 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     if (!mounted) return;
     try {
       final auth = context.read<AuthProvider>();
-      if (auth.userId.isEmpty) return;
+      final userId = auth.userId;
+      if (userId.isEmpty) return;
 
-      final count = await PBService.getUnreadNotificationCount(auth.userId);
+      final count = await PBService.getUnreadNotificationCount(userId);
 
-      if (mounted) {
+      if (mounted && auth.userId == userId) {
         setState(() {
           _unreadCount = count;
         });
@@ -147,7 +153,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
   Future<void> _loadDebts() async {
     if (!mounted || _loadInFlight) return;
     _loadInFlight = true;
-    final showInitialLoading = _activeDebts.isEmpty && _historyDebts.isEmpty;
+    final showInitialLoading = _activeDebts.isEmpty && _history.length == 0;
     if (showInitialLoading) {
       setState(() {
         _isLoading = true;
@@ -156,24 +162,28 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     }
 
     final auth = context.read<AuthProvider>();
-    if (auth.userId.isEmpty) {
+    final userId = auth.userId;
+    final adminId = auth.adminId;
+    if (userId.isEmpty) {
       if (mounted) setState(() => _isLoading = false);
       _loadInFlight = false;
       return;
     }
 
     try {
-      if (_marketName.isEmpty && auth.adminId.isNotEmpty) {
+      var marketName = _marketName;
+      if (marketName.isEmpty && adminId.isNotEmpty) {
         try {
-          final admin = await PBService.getUser(auth.adminId);
-          _marketName = admin.getStringValue('market_name');
+          final admin = await PBService.getUser(adminId);
+          marketName = admin.getStringValue('market_name');
         } catch (_) {}
       }
+      if (!mounted || auth.userId != userId || auth.adminId != adminId) return;
 
       final results = await Future.wait<dynamic>([
-        PBService.getCustomerFinanceSnapshot(auth.userId),
+        PBService.getCustomerFinanceSnapshot(userId),
         PBService.getDebtsPaginated(
-          customerId: auth.userId,
+          customerId: userId,
           status: 'paid',
           page: 1,
           perPage: _pageSize,
@@ -182,22 +192,25 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
       final snapshot = results[0] as Map<String, dynamic>;
       final historyResult = results[1] as Map<String, dynamic>;
 
-      if (!mounted) return;
+      if (!mounted || auth.userId != userId || auth.adminId != adminId) return;
       setState(() {
+        _marketName = marketName;
         _totalDebtAmount = snapshot['totalDebtIqd'] as double;
         _totalRemainingAmount = snapshot['totalRemainingIqd'] as double;
         _totalPaidAmount = snapshot['totalPaidIqd'] as double;
         _totalsComplete = snapshot['complete'] == true;
         _activeDebts = snapshot['openDebts'] as List<RecordModel>;
-        _historyDebts = historyResult['items'] as List<RecordModel>;
-        _historyTotalItems = historyResult['totalItems'] as int;
-        _historyPage = 1;
-        _hasMoreHistory = _historyDebts.length < _historyTotalItems;
+        _history.reset(
+          historyResult['items'] as List<RecordModel>,
+          totalItems: historyResult['totalItems'] as int,
+          totalPages: historyResult['totalPages'] as int,
+        );
+        _historyPaginationFailed = false;
         _loadError = null;
         _isLoading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || auth.userId != userId || auth.adminId != adminId) return;
       setState(() {
         _isLoading = false;
         _loadError = ConnectivityService.instance.isOnline
@@ -210,35 +223,43 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
   }
 
   Future<void> _loadMoreHistory() async {
-    if (_isLoadingMore || !_hasMoreHistory) return;
-    setState(() => _isLoadingMore = true);
+    if (!mounted || _loadInFlight) return;
+    final auth = context.read<AuthProvider>();
+    final userId = auth.userId;
+    if (userId.isEmpty) return;
+    final request = _history.beginNext();
+    if (request == null) return;
+    setState(() => _historyPaginationFailed = false);
 
     try {
-      final auth = context.read<AuthProvider>();
-      final nextPage = _historyPage + 1;
-
       final result = await PBService.getDebtsPaginated(
-        customerId: auth.userId,
+        customerId: userId,
         status: 'paid',
-        page: nextPage,
+        page: request.page,
         perPage: _pageSize,
       );
-
-      final newItems = result['items'] as List<RecordModel>;
-
-      if (mounted) {
-        setState(() {
-          _historyDebts.addAll(newItems);
-          _historyPage = nextPage;
-          _hasMoreHistory =
-              _historyDebts.length < (result['totalItems'] as int);
-          _isLoadingMore = false;
-        });
+      if (!mounted || !_history.isCurrent(request)) return;
+      if (auth.userId != userId) {
+        setState(() => _history.fail(request));
+        return;
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isLoadingMore = false);
-      }
+      final items = result['items'] as List<RecordModel>;
+      final totalItems = result['totalItems'] as int;
+      final totalPages = result['totalPages'] as int;
+      setState(() {
+        _history.complete(
+          request,
+          items,
+          totalItems: totalItems,
+          totalPages: totalPages,
+        );
+      });
+    } catch (_) {
+      if (!mounted || !_history.isCurrent(request)) return;
+      setState(() {
+        _history.fail(request);
+        _historyPaginationFailed = auth.userId == userId;
+      });
     }
   }
 
@@ -678,7 +699,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                   ),
                 ),
               ),
-            if (_selectedTab == 1 && _isLoadingMore)
+            if (_selectedTab == 1 && _history.isLoadingMore)
               const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
@@ -692,15 +713,30 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                 ),
               ),
             if (_selectedTab == 1 &&
-                !_isLoadingMore &&
-                !_hasMoreHistory &&
-                _historyDebts.isNotEmpty)
+                !_history.isLoadingMore &&
+                _history.hasMore)
+              SliverToBoxAdapter(
+                child: Center(
+                  child: TextButton(
+                    onPressed: _loadMoreHistory,
+                    child: Text(
+                      _historyPaginationFailed
+                          ? 'بارکردنی مێژوو سەرکەوتوو نەبوو؛ دووبارە هەوڵ بدە'
+                          : 'مێژووی زیاتر نیشان بدە',
+                    ),
+                  ),
+                ),
+              ),
+            if (_selectedTab == 1 &&
+                !_history.isLoadingMore &&
+                !_history.hasMore &&
+                _history.length != 0)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   child: Center(
                     child: Text(
-                      '${_historyDebts.length} مامەڵە نیشان درا',
+                      '${_history.length} مامەڵە نیشان درا',
                       style: TextStyle(fontSize: 11.5, color: textSecondary),
                     ),
                   ),
