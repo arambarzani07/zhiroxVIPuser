@@ -31,7 +31,7 @@ class LegacyDatabaseRefs(unittest.TestCase):
         self.assertFalse(scan.reasons(raw, self.denied))
 
     def test_new_external_supabase_origin_rejected_case_insensitively(self):
-        host = b"https://AAAAAAAAAAAAAAAAAAAA.functions.supabase.co"
+        host = b"https://" + b"A" * 20 + b".functions.supabase.co"
         self.assertEqual(scan.reasons(host, self.denied), {"non-final-supabase-host": 1})
 
     def test_same_path_changed_line_counts_as_new_and_output_is_redacted(self):

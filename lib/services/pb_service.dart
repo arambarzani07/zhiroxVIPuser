@@ -21,9 +21,24 @@ class PBService {
 
   static final SupabasePBCompat pb = SupabasePBCompat(
     ensureInitialized: ensureInitialized,
+    getClient: () => client,
   );
 
-  static SupabaseClient get client => Supabase.instance.client;
+  static SupabaseClient get client {
+    if (!_initialized) {
+      throw StateError('ZHIROX VIP database is not initialized.');
+    }
+    return _requireConfiguredClient(Supabase.instance.client);
+  }
+
+  static SupabaseClient _requireConfiguredClient(SupabaseClient candidate) {
+    // Supabase.initialize can return a previously initialized singleton.
+    // Never send auth, reads or writes through a singleton for any other project.
+    if (candidate.rest.url != '${SupabaseConfig.url}/rest/v1') {
+      throw StateError('Unexpected ZHIROX VIP database project.');
+    }
+    return candidate;
+  }
 
   static Future<void> ensureInitialized() {
     if (_initialized) return Future.value();
@@ -34,7 +49,7 @@ class PBService {
     _initializing = completer.future;
     () async {
       try {
-        await Supabase.initialize(
+        final supabase = await Supabase.initialize(
           url: SupabaseConfig.url,
           publishableKey: SupabaseConfig.publishableKey,
           httpClient: PasswordLoginClient(
@@ -44,17 +59,11 @@ class PBService {
           ),
         );
         _passwordTransportReady = true;
+        _requireConfiguredClient(supabase.client);
         _initialized = true;
         completer.complete();
       } catch (e, st) {
-        // If another caller initialized the singleton first, accept it.
-        try {
-          Supabase.instance.client;
-          _initialized = true;
-          completer.complete();
-        } catch (_) {
-          completer.completeError(e, st);
-        }
+        completer.completeError(e, st);
       } finally {
         _initializing = null;
       }

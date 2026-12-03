@@ -1,8 +1,8 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zhirox/services/pb_service.dart';
 
 class TransactionVideoService {
   static Future<Map<String, dynamic>?> status(String type, String id) async {
-    final response = await Supabase.instance.client.functions.invoke(
+    final response = await PBService.client.functions.invoke(
       'hikvision-admin',
       body: {'action': 'video_status', 'source_type': type, 'source_id': id},
     );
@@ -20,7 +20,7 @@ class TransactionVideoService {
     String type,
     String id,
   ) async {
-    final response = await Supabase.instance.client.functions.invoke(
+    final response = await PBService.client.functions.invoke(
       'hikvision-admin',
       body: {'action': 'video_url', 'source_type': type, 'source_id': id},
     );
@@ -32,7 +32,7 @@ class TransactionVideoService {
       playbackUri(await playbackDetails(type, id));
 
   static Future<void> rebuild(String type, String id) async {
-    final response = await Supabase.instance.client.functions.invoke(
+    final response = await PBService.client.functions.invoke(
       'hikvision-admin',
       body: {'action': 'rebuild_video', 'source_type': type, 'source_id': id},
     );

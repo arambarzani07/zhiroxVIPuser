@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:zhirox/services/pb_service.dart';
 
 class TelegramIntegrationStatus {
   const TelegramIntegrationStatus({
@@ -49,7 +50,7 @@ class TelegramConnectLink {
 class TelegramIntegrationService {
   TelegramIntegrationService._();
 
-  static SupabaseClient get _client => Supabase.instance.client;
+  static SupabaseClient get _client => PBService.client;
 
   static Future<Map<String, dynamic>> _invoke(String action) async {
     try {
