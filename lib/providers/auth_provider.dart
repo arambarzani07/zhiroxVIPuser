@@ -440,14 +440,18 @@ class AuthProvider extends ChangeNotifier {
     final session = _authWork.session;
     _isLoading = true;
     notifyListeners();
+    Future<void> Function()? discardAttempt;
+    var accepted = false;
 
     try {
       await _checkLockout();
       if (!_authWork.ownsSession(session)) return;
-      // Dart's Future.timeout bounds the spinner even when Supabase Auth
-      // or the database does not return (e.g. HTTP 504).
-      final user = await PBService.login(phone, password)
-          .timeout(const Duration(seconds: 25));
+      final user = await PBService.login(
+        phone,
+        password,
+        isCurrent: () => _authWork.ownsSession(session),
+        onSessionIssued: (discard) => discardAttempt = discard,
+      );
       if (!_authWork.ownsSession(session)) return;
       if (PBService.client.auth.currentUser?.id != user.id) {
         throw StateError('The signed-in account changed.');
@@ -464,6 +468,7 @@ class AuthProvider extends ChangeNotifier {
       _subscribeToUserChanges();
       _startDeviceAuthorizationHeartbeat();
       unawaited(_refreshExpiryReminders());
+      accepted = true;
 
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -489,6 +494,7 @@ class AuthProvider extends ChangeNotifier {
       }
       rethrow;
     } finally {
+      if (!accepted) await discardAttempt?.call();
       _isLoading = false;
       if (!_disposed) notifyListeners();
     }

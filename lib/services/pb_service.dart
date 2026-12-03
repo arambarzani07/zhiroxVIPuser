@@ -9,12 +9,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:zhirox/services/dashboard_recent_activity.dart';
 import 'package:zhirox/services/daftar_live_read_service.dart';
 import 'package:zhirox/services/debt_push_enqueue.dart';
+import 'package:zhirox/services/password_login_client.dart';
 import 'package:zhirox/services/supabase_compat.dart';
 import 'package:zhirox/utils/constants.dart';
 import 'package:zhirox/utils/helpers.dart';
 
 class PBService {
   static bool _initialized = false;
+  static bool _passwordTransportReady = false;
   static Future<void>? _initializing;
 
   static final SupabasePBCompat pb = SupabasePBCompat(
@@ -35,7 +37,13 @@ class PBService {
         await Supabase.initialize(
           url: SupabaseConfig.url,
           publishableKey: SupabaseConfig.publishableKey,
+          httpClient: PasswordLoginClient(
+            supabaseOrigin: Uri.parse(SupabaseConfig.url),
+            baseClient: http.Client(),
+            passwordClientFactory: http.Client.new,
+          ),
         );
+        _passwordTransportReady = true;
         _initialized = true;
         completer.complete();
       } catch (e, st) {
@@ -196,46 +204,62 @@ class PBService {
 
   // ==================== Auth ====================
 
-  static Future<RecordModel> login(String phone, String password) async {
-    await ensureInitialized();
+  static Future<RecordModel> login(
+    String phone,
+    String password, {
+    required bool Function() isCurrent,
+    required void Function(Future<void> Function() discard) onSessionIssued,
+  }) async {
+    final budget = PasswordLoginBudget(
+      const Duration(seconds: 25),
+      isCurrent: isCurrent,
+    );
+    await budget.waitFor(ensureInitialized);
+    if (!_passwordTransportReady) {
+      throw StateError('A bounded password transport is unavailable.');
+    }
     final cleanPhone = phone.trim();
     final email = cleanPhone.contains('@')
         ? cleanPhone
         : '$cleanPhone@zhirox.local';
 
     try {
-      final response = await client.auth.signInWithPassword(
-        email: email,
-        password: password,
+      // Do not wrap this shared-SDK call in an outer Future.timeout.
+      // The password transport must reject a late response before GoTrue sees it.
+      final response = await budget.inScope(
+        () => client.auth.signInWithPassword(email: email, password: password),
       );
+      final session = response.session;
       final authUser = response.user;
-      if (authUser == null) throw Exception('invalid login');
+      if (session == null || authUser == null) throw Exception('invalid login');
+      onSessionIssued(() => _discardLoginSession(session));
+      budget.check();
 
-      final user = await getUser(authUser.id);
+      final user = await budget.waitFor(() => getUser(authUser.id));
       final role = user.getStringValue('role');
-
       if (!user.getBoolValue('active')) {
-        await client.auth.signOut();
         throw 'ئەم هەژمارە ناچالاک کراوە';
       }
       if (role == 'customer' && !user.getBoolValue('approved')) {
-        await client.auth.signOut();
         throw AppStrings.notApproved;
       }
 
       if (role == 'employee' || role == 'customer') {
         final adminId = user.getStringValue('admin_id');
         if (adminId.isNotEmpty) {
-          final admin = await pb.collection('users').getOne(adminId);
+          final admin = await budget.waitFor(
+            () => pb.collection('users').getOne(adminId),
+          );
           final subEnd = admin.getStringValue('subscription_end');
           if (subEnd.isNotEmpty && DateTime.parse(subEnd).isBefore(DateTime.now())) {
-            await client.auth.signOut();
             throw 'ماوەی ڕێکەوتنی بەڕێوەبەرەکەت تەواو بووە. تکایە پەیوەندی بکە بە بەڕێوەبەرەکەت.';
           }
         }
       }
       return user;
     } on AuthException catch (e) {
+      // GoTrue maps transport errors to AuthRetryableFetchException first.
+      budget.check();
       if (isServiceRestrictionError(e)) {
         throw 'خزمەتگوزاری سێرڤەر کاتێک سنووردار کراوە. تکایە دواتر دووبارە هەوڵ بدە.';
       }
@@ -245,6 +269,13 @@ class PBService {
       throw Exception('وشەی نهێنی هەڵەیە');
     }
   }
+
+  static Future<void> _discardLoginSession(Session rejected) =>
+      discardRejectedPasswordSession(
+        issuedToken: rejected.accessToken,
+        currentToken: () => client.auth.currentSession?.accessToken,
+        signOut: () => client.auth.signOut(scope: SignOutScope.local),
+      );
 
   static Future<Map<String, dynamic>> registerPlatformAdminDevice(
     String deviceId,
