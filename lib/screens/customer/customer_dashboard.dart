@@ -121,8 +121,9 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
         _history.isLoadingMore ||
         !_history.hasMore ||
         _historyPaginationFailed ||
-        !_scrollController.hasClients)
+        !_scrollController.hasClients) {
       return;
+    }
 
     final maxScroll = _scrollController.position.maxScrollExtent;
     final currentScroll = _scrollController.position.pixels;
