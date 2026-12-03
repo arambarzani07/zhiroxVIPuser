@@ -10,6 +10,7 @@ import 'package:zhirox/services/pb_service.dart';
 import 'package:zhirox/services/advanced_customer_service.dart';
 import 'package:zhirox/services/credit_approval_rpc.dart';
 import 'package:zhirox/services/notification_service.dart';
+import 'package:zhirox/services/new_debt_amount.dart';
 import 'package:zhirox/services/receipt_settings_service.dart';
 import 'package:zhirox/utils/constants.dart';
 import 'package:zhirox/utils/helpers.dart';
@@ -796,33 +797,65 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
       return;
     }
 
+    NewDebtAmount? newDebtAmount;
+    if (widget.debt == null) {
+      try {
+        newDebtAmount = calculateNewDebtAmount(
+          amount: _simpleAmount,
+          currency: _currency,
+          rateText: _dollarRateController.text,
+          discount: _discountPercent,
+        );
+      } on NewDebtAmountError catch (error) {
+        AppHelpers.showSnackBar(
+          context,
+          error == NewDebtAmountError.invalidFx
+              ? 'نرخی دروست و ئەرێنیی دۆلار بنووسە.'
+              : 'بڕی کۆتایی قەرز دەبێت دروست و زیاتر لە سفر بێت.',
+          isError: true,
+        );
+        return;
+      }
+    }
+
     setState(() => _isLoading = true);
 
     try {
       final auth = context.read<AuthProvider>();
-      final dollarRate =
-          double.tryParse(_dollarRateController.text.trim()) ?? 0;
-
-      // Calculate the undiscounted subtotal in IQD, then apply the
-      // market receipt discount once. The discounted result is the financial
-      // debt amount used by limits, payments, reports, and receipts.
-      double subtotalNewDebt = 0;
-      double subtotalUsdAmount = 0;
-      for (var item in _items) {
-        final itemCurrency = item['currency'] as String? ?? _currency;
-        final itemTotal = (item['price'] as double) * (item['qty'] as int);
-        if (itemCurrency == 'USD') {
-          subtotalUsdAmount += itemTotal;
-          subtotalNewDebt += dollarRate > 0 ? itemTotal * dollarRate : itemTotal;
-        } else {
-          subtotalNewDebt += itemTotal;
+      final dollarRate = newDebtAmount?.dollarRate ??
+          (double.tryParse(_dollarRateController.text.trim()) ?? 0);
+      final discountPercent = newDebtAmount?.discountPercent ??
+          _discountPercent.clamp(0.0, 100.0).toDouble();
+      double subtotalNewDebt;
+      double totalNewDebt;
+      double totalUsdAmount;
+      double discountAmount;
+      if (newDebtAmount != null) {
+        subtotalNewDebt = newDebtAmount.subtotalIqd;
+        totalNewDebt = newDebtAmount.totalIqd;
+        totalUsdAmount = newDebtAmount.totalUsd;
+        discountAmount = subtotalNewDebt - totalNewDebt;
+      } else {
+        // Historical edit semantics are not part of this creation guard.
+        subtotalNewDebt = 0;
+        double subtotalUsdAmount = 0;
+        for (final item in _items) {
+          final itemCurrency = item['currency'] as String? ?? _currency;
+          final itemTotal = (item['price'] as double) * (item['qty'] as int);
+          if (itemCurrency == 'USD') {
+            subtotalUsdAmount += itemTotal;
+            subtotalNewDebt +=
+                dollarRate > 0 ? itemTotal * dollarRate : itemTotal;
+          } else {
+            subtotalNewDebt += itemTotal;
+          }
         }
+        discountAmount =
+            ((subtotalNewDebt * discountPercent / 100) * 100).roundToDouble() /
+                100;
+        totalNewDebt = subtotalNewDebt - discountAmount;
+        totalUsdAmount = subtotalUsdAmount * (1 - discountPercent / 100);
       }
-      final discountPercent = _discountPercent.clamp(0.0, 100.0).toDouble();
-      final discountAmount =
-          ((subtotalNewDebt * discountPercent / 100) * 100).roundToDouble() / 100;
-      final totalNewDebt = subtotalNewDebt - discountAmount;
-      final totalUsdAmount = subtotalUsdAmount * (1 - discountPercent / 100);
       if (totalNewDebt <= 0) {
         if (!mounted) return;
         AppHelpers.showSnackBar(
