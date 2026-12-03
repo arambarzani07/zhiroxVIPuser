@@ -3,6 +3,7 @@ import 'package:zhirox/screens/auth/owner_market_permission_matrix_screen.dart';
 import 'package:zhirox/services/owner_permission_service.dart';
 import 'package:zhirox/utils/constants.dart';
 import 'package:zhirox/utils/helpers.dart';
+import 'package:zhirox/utils/owner_command_matcher.dart';
 import 'package:zhirox/widgets/app_design.dart';
 
 class OwnerPermissionCenterScreen extends StatefulWidget {
@@ -79,12 +80,18 @@ class _OwnerPermissionCenterScreenState
             );
           }
 
+          final rawQuery = _query.trim().toLowerCase();
+          final query = OwnerCommandMatcher.normalize(rawQuery);
           final filtered = catalog.permissions.where((permission) {
-            final query = _query.trim().toLowerCase();
-            if (query.isEmpty) return true;
-            return permission.label.toLowerCase().contains(query) ||
-                permission.key.toLowerCase().contains(query) ||
-                permission.groupLabel.toLowerCase().contains(query);
+            if (rawQuery.isEmpty) return true;
+            // Keep exact technical-key search and normalize localized
+            // labels so Arabic and Sorani keyboards find the same actions.
+            return permission.key.toLowerCase().contains(rawQuery) ||
+                (query.isNotEmpty &&
+                    (OwnerCommandMatcher.normalize(permission.label)
+                            .contains(query) ||
+                        OwnerCommandMatcher.normalize(permission.groupLabel)
+                            .contains(query)));
           }).toList(growable: false);
 
           final groups = <String, List<OwnerPermissionCatalogEntry>>{};
