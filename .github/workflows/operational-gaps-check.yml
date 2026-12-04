@@ -2,7 +2,7 @@ name: Operational gaps checks
 
 on:
   push:
-    branches: [feature/operational-gaps-20260927]
+    branches: [feature/operational-gaps-20260927, fix/vip-customer-scoped-credit-20261204]
   pull_request:
     branches: [user-source]
 

@@ -1,0 +1,48 @@
+name: VIP scoped credit function rehearsal
+on:
+  push:
+    branches: [fix/vip-customer-scoped-credit-20261204]
+    paths:
+      - '.github/workflows/vip-scoped-credit-rehearsal.yml'
+      - 'tests/vip-readiness/dashboard_customer_credit*'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture_only
+          POSTGRES_DB: vip_fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d vip_fixture" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture_only
+      PGDATABASE: vip_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rehearse exact SQL in disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd tests/vip-readiness
+          psql -X -v ON_ERROR_STOP=1 -f dashboard_customer_credit_fixture.sql
+          { cat dashboard_customer_credit_rollback.sql; printf '\n;\n'; } | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -c "revoke all on function public.get_admin_dashboard_snapshot() from public; grant execute on function public.get_admin_dashboard_snapshot() to authenticated;"
+          python3 - <<'PY'
+          from pathlib import Path
+          sql = Path('dashboard_customer_credit_candidate.sql').read_text()
+          assert sql.rstrip().endswith('rollback;')
+          assert sql.count('rollback;') == 1
+          assertions = Path('dashboard_customer_credit_assertions.sql').read_text()
+          Path('/tmp/vip-fixture.sql').write_text(sql.rsplit('rollback;', 1)[0] + assertions + '\nrollback;\n')
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/vip-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -c "do \$\$begin if md5(pg_get_functiondef('public.get_admin_dashboard_snapshot()'::regprocedure)) <> 'cfbe2190278a7a4321472790ef7c0f65' then raise exception 'rollback failed'; end if; end\$\$;"
