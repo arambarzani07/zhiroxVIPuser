@@ -1,0 +1,188 @@
+name: VIP owner unsigned preview IPA
+on:
+  push:
+    branches: [build/vip-owner-preview-20261204]
+permissions:
+  contents: read
+concurrency:
+  group: vip-owner-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve app edition
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "owner-source" in
+            owner-source)
+              echo "APP_EDITION=Owner" >> "$GITHUB_ENV"
+              echo "UPDATE_EDITION=owner" >> "$GITHUB_ENV"
+              echo "UPDATE_TAG=owner-latest" >> "$GITHUB_ENV"
+              echo "UPDATE_TITLE=ZHIROX Owner - Latest" >> "$GITHUB_ENV"
+              echo "UPDATE_MANIFEST=owner-update.json" >> "$GITHUB_ENV"
+              echo "BUNDLE_ID=com.karoxghafoor.zhirox.owner" >> "$GITHUB_ENV"
+              echo "DISPLAY_NAME=ZHIROX Owner" >> "$GITHUB_ENV"
+              echo "BUNDLE_NAME=zhirox_owner" >> "$GITHUB_ENV"
+              echo "IPA_FILE=ZHIROX-Owner.ipa" >> "$GITHUB_ENV"
+              echo "ARTIFACT_NAME=zhirox-owner-unsigned-ipa" >> "$GITHUB_ENV"
+              ;;
+            user-source)
+              echo "APP_EDITION=User" >> "$GITHUB_ENV"
+              echo "UPDATE_EDITION=user" >> "$GITHUB_ENV"
+              echo "UPDATE_TAG=user-latest" >> "$GITHUB_ENV"
+              echo "UPDATE_TITLE=ZHIROX User - Latest" >> "$GITHUB_ENV"
+              echo "UPDATE_MANIFEST=user-update.json" >> "$GITHUB_ENV"
+              echo "BUNDLE_ID=com.karoxghafoor.zhirox.user" >> "$GITHUB_ENV"
+              echo "DISPLAY_NAME=ZHIROX User" >> "$GITHUB_ENV"
+              echo "BUNDLE_NAME=zhirox_user" >> "$GITHUB_ENV"
+              echo "IPA_FILE=ZHIROX-User.ipa" >> "$GITHUB_ENV"
+              echo "ARTIFACT_NAME=zhiroxVIPuser-unsigned-ipa" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "Unsupported source branch: ${GITHUB_REF_NAME}" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Set isolated preview build number
+        run: echo "BUILD_NUMBER=2831" >> "$GITHUB_ENV"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.7'
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Verify online-only policy
+        run: GITHUB_REF_NAME=owner-source python3 scripts/verify_online_only.py
+
+      - name: Verify account-admin boundaries
+        run: python3 scripts/verify_account_admin_security.py
+
+      - name: Verify FIB payment security
+        run: python3 scripts/verify_fib_payment_security.py
+
+      - name: Verify financial-event tenant isolation
+        run: python3 scripts/verify_financial_event_tenant_isolation.py
+
+      - name: Verify Daftar multi-tenant runtime
+        run: python3 scripts/verify_daftar_multitenant_runtime.py
+
+      - name: Verify Auto Update Center
+        run: python3 scripts/verify_auto_update.py
+
+      - name: Verify Owner platform privacy boundary
+        if: true
+        run: python3 scripts/verify_owner_platform_boundary.py
+
+      - name: Prepare independent iOS identity
+        run: |
+          sed -i '' "s/com.karoxghafoor.zhirox/${BUNDLE_ID}/g" ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${DISPLAY_NAME}" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName ${BUNDLE_NAME}" ios/Runner/Info.plist
+
+      - name: Prepare iOS 15 deployment target
+        run: |
+          sed -i '' "s/platform :ios, '13.0'/platform :ios, '15.0'/" ios/Podfile
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET'] = '13.0'/IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'/" ios/Podfile
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install
+
+      - name: Wire CocoaPods xcconfig and push entitlement
+        run: |
+          cat > ios/Flutter/Debug.xcconfig <<'EOF'
+          #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+          #include "Generated.xcconfig"
+          CODE_SIGN_ENTITLEMENTS=Runner/Runner.entitlements
+          APS_ENVIRONMENT=development
+          EOF
+          cat > ios/Flutter/Release.xcconfig <<'EOF'
+          #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
+          #include "Generated.xcconfig"
+          CODE_SIGN_ENTITLEMENTS=Runner/Runner.entitlements
+          APS_ENVIRONMENT=production
+          EOF
+          grep -Fx 'CODE_SIGN_ENTITLEMENTS=Runner/Runner.entitlements' ios/Flutter/Release.xcconfig
+          grep -Fx 'APS_ENVIRONMENT=production' ios/Flutter/Release.xcconfig
+          grep -F '<key>aps-environment</key>' ios/Runner/Runner.entitlements
+
+      - name: Analyze strictly
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build iOS without signing
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-number "$BUILD_NUMBER" \
+            --dart-define=ZHIROX_BUILD_NUMBER="$BUILD_NUMBER" \
+            --dart-define=ZHIROX_APP_EDITION="$UPDATE_EDITION"
+
+      - name: Verify app identity
+        run: |
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ios/iphoneos/Runner.app/Info.plist | grep -Fx "$BUNDLE_ID"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' build/ios/iphoneos/Runner.app/Info.plist | grep -Fx "$DISPLAY_NAME"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/ios/iphoneos/Runner.app/Info.plist | grep -Fx "$BUILD_NUMBER"
+
+      - name: Package signer-ready IPA with production push entitlement
+        run: |
+          set -euo pipefail
+          rm -rf Payload "$IPA_FILE"
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          find Payload -type d -name _CodeSignature -prune -exec rm -rf {} \;
+          find Payload -type f -name CodeResources -delete
+          find Payload -type f -name embedded.mobileprovision -delete
+          xattr -cr Payload || true
+
+          cat > /tmp/zhirox-signer-entitlements.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>aps-environment</key>
+            <string>production</string>
+          </dict>
+          </plist>
+          EOF
+
+          /usr/bin/codesign --force --deep --sign - Payload/Runner.app
+          /usr/bin/codesign --force --sign - --entitlements /tmp/zhirox-signer-entitlements.plist --generate-entitlement-der Payload/Runner.app
+          /usr/bin/codesign -d --entitlements :- Payload/Runner.app 2>/dev/null > /tmp/zhirox-embedded-entitlements.plist
+          /usr/libexec/PlistBuddy -c 'Print :aps-environment' /tmp/zhirox-embedded-entitlements.plist | grep -Fx 'production'
+
+          /usr/bin/zip -qry "$IPA_FILE" Payload
+          unzip -t "$IPA_FILE"
+
+      - name: Verify IPA and calculate SHA256
+        run: |
+          test -s "$IPA_FILE"
+          shasum -a 256 "$IPA_FILE" > "$IPA_FILE.sha256"
+      - name: Upload preview IPA only
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhirox-owner-preview-2831
+          path: |
+            ${{ env.IPA_FILE }}
+            ${{ env.IPA_FILE }}.sha256
+          if-no-files-found: error
+          retention-days: 7
