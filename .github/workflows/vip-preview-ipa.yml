@@ -1,0 +1,408 @@
+name: VIP user unsigned preview IPA
+on:
+  push:
+    branches: [build/vip-user-preview-20261204]
+permissions:
+  contents: read
+concurrency:
+  group: vip-user-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  database-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Owner branch database gate
+        if: false
+        run: echo "User database regression gate is not required for owner-source."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify transaction clip integrity warnings
+        run: node --test supabase/functions/hikvision-admin/tests/*.test.mjs
+
+      - name: Verify migration uniqueness
+        if: true
+        run: python3 scripts/verify_migration_duplicates.py
+
+      - name: Setup Supabase CLI
+        if: true
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.117.0
+
+      - name: Start local Supabase
+        if: true
+        run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Run Audit40 database regression
+        if: true
+        run: supabase test db supabase/tests/audit40_integrity.test.sql
+
+      - name: Run operational gap regression
+        if: true
+        run: supabase test db supabase/tests/operational_gaps.test.sql
+
+  build-ios:
+    needs: database-regression
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve app edition
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "user-source" in
+            owner-source)
+              echo "APP_EDITION=Owner" >> "$GITHUB_ENV"
+              echo "UPDATE_EDITION=owner" >> "$GITHUB_ENV"
+              echo "UPDATE_TAG=owner-latest" >> "$GITHUB_ENV"
+              echo "UPDATE_TITLE=ZHIROX Owner - Latest" >> "$GITHUB_ENV"
+              echo "UPDATE_MANIFEST=owner-update.json" >> "$GITHUB_ENV"
+              echo "BUNDLE_ID=com.karoxghafoor.zhirox.owner" >> "$GITHUB_ENV"
+              echo "DISPLAY_NAME=ZHIROX Owner" >> "$GITHUB_ENV"
+              echo "BUNDLE_NAME=zhirox_owner" >> "$GITHUB_ENV"
+              echo "IPA_FILE=ZHIROX-Owner-${BUILD_NUMBER}.ipa" >> "$GITHUB_ENV"
+              echo "ARTIFACT_NAME=zhirox-owner-unsigned-ipa" >> "$GITHUB_ENV"
+              ;;
+            user-source)
+              echo "APP_EDITION=User" >> "$GITHUB_ENV"
+              echo "UPDATE_EDITION=user" >> "$GITHUB_ENV"
+              echo "UPDATE_TAG=user-latest" >> "$GITHUB_ENV"
+              echo "UPDATE_TITLE=ZHIROX User - Latest" >> "$GITHUB_ENV"
+              echo "UPDATE_MANIFEST=user-update.json" >> "$GITHUB_ENV"
+              echo "BUNDLE_ID=com.karoxghafoor.zhirox.user" >> "$GITHUB_ENV"
+              echo "DISPLAY_NAME=ZHIROX User" >> "$GITHUB_ENV"
+              echo "BUNDLE_NAME=zhirox_user" >> "$GITHUB_ENV"
+              echo "IPA_FILE=ZHIROX-User-${BUILD_NUMBER}.ipa" >> "$GITHUB_ENV"
+              echo "ARTIFACT_NAME=zhiroxVIPuser-unsigned-ipa" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "Unsupported source branch: ${GITHUB_REF_NAME}" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Set isolated preview build number
+        run: echo "BUILD_NUMBER=2831" >> "$GITHUB_ENV"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.8'
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-upgrade-dependency-lock
+          path: pubspec.lock
+
+      - name: Verify online-only policy
+        run: GITHUB_REF_NAME=user-source python3 scripts/verify_online_only.py
+
+      - name: Verify FIB payment security
+        run: python3 scripts/verify_fib_payment_security.py
+
+      - name: Verify financial-event tenant isolation
+        run: python3 scripts/verify_financial_event_tenant_isolation.py
+
+      - name: Verify Auto Update Center
+        run: python3 scripts/verify_auto_update.py
+
+      - name: Verify customer cumulative payment totals
+        run: python3 scripts/verify_customer_payment_totals.py
+
+      - name: Verify Receipt Studio governance
+        run: python3 scripts/verify_receipt_studio_governance.py
+
+      - name: Verify admin dashboard recent activity
+        run: python3 scripts/verify_admin_dashboard_activity.py
+
+      - name: Verify debt restore admin
+        run: python3 scripts/verify_debt_restore_admin.py
+
+      - name: Verify Audit40 source contracts
+        run: python3 scripts/verify_audit40_contracts.py
+
+      - name: Verify customer directory fallback
+        if: true
+        run: python3 scripts/verify_customer_directory_fallback.py
+
+      - name: Verify Daftar Qarz connection lock
+        if: true
+        run: python3 scripts/verify_daftar_sync_lock.py
+
+      - name: Verify Daftar multi-tenant runtime
+        run: python3 scripts/verify_daftar_multitenant_runtime.py
+
+      - name: Verify Daftar dead-letter recovery
+        if: true
+        run: python3 scripts/verify_daftar_deadletter_recovery.py
+
+      - name: Verify Daftar raw mirror
+        if: true
+        run: python3 scripts/verify_daftar_mirror.py
+
+      - name: Verify Daftar shadow reconciliation
+        if: true
+        run: python3 scripts/verify_daftar_reconciliation.py
+
+      - name: Verify Daftar cutover rehearsal
+        if: true
+        run: python3 scripts/verify_daftar_cutover_rehearsal.py
+
+      - name: Verify Daftar failover readiness
+        if: true
+        run: python3 scripts/verify_daftar_failover_ready.py
+
+      - name: Verify Daftar planned primary cutover
+        if: true
+        run: python3 scripts/verify_daftar_planned_primary_cutover.py
+
+      - name: Verify Daftar primary inbound sync
+        if: true
+        run: python3 scripts/verify_daftar_primary_inbound_sync.py
+
+      - name: Verify Daftar exact projection
+        if: true
+        run: python3 scripts/verify_daftar_exact_projection.py
+
+      - name: Verify Daftar customer link backfill
+        if: true
+        run: python3 scripts/verify_daftar_customer_link_backfill.py
+
+      - name: Verify Daftar customer identity integrity
+        if: true
+        run: python3 scripts/verify_daftar_customer_identity_guard.py
+
+      - name: Verify Daftar outbound sync
+        if: true
+        run: python3 scripts/verify_daftar_outbound_sync.py
+
+      - name: Verify Daftar general-payment transport
+        if: true
+        run: python3 scripts/verify_general_payment_outbound_sync.py
+
+      - name: Verify Daftar bidirectional mutations
+        if: true
+        run: python3 scripts/verify_daftar_bidirectional_mutations.py
+
+      - name: Verify Daftar credit-limit gateway
+        if: true
+        run: python3 scripts/verify_daftar_credit_limit_gateway.py
+
+      - name: Verify Daftar outage qualification
+        if: true
+        run: python3 scripts/verify_daftar_outage_qualification.py
+
+      - name: Verify Daftar read-path independence
+        if: true
+        run: python3 scripts/verify_daftar_read_path_independence.py
+
+      - name: Verify Daftar customer live reads
+        if: true
+        run: python3 scripts/verify_daftar_customer_live_reads.py
+
+      - name: Verify Daftar admin live reads
+        if: true
+        run: python3 scripts/verify_daftar_admin_live_reads.py
+
+      - name: Verify Daftar live-primary reads
+        if: true
+        run: |
+          python3 scripts/verify_daftar_live_primary_read.py
+          python3 scripts/verify_daftar_customer_live_reads.py
+          python3 scripts/verify_daftar_admin_live_reads.py
+
+      - name: Verify dashboard primary resilience
+        if: true
+        run: python3 scripts/verify_dashboard_primary_resilience.py
+
+      - name: Verify customer QR web push policy
+        if: true
+        run: python3 scripts/verify_customer_push.py
+
+      - name: Setup Deno
+        if: true
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Test customer push Edge Functions
+        if: true
+        run: |
+          deno test --allow-env supabase/functions/_shared/customer_push \
+                    supabase/functions/customer-push-admin \
+                    supabase/functions/customer-push \
+                    supabase/functions/customer-push-worker \
+                    supabase/functions/customer-push-events \
+                    supabase/functions/record-payment
+
+      - name: Check customer portal Edge Function
+        if: true
+        run: deno check supabase/functions/customer-push-link/index.ts
+
+      - name: Check payment correction Edge Function
+        if: true
+        run: deno check supabase/functions/debt-restore-admin/index.ts
+
+      - name: Check Telegram notification Edge Function
+        if: true
+        run: deno check supabase/functions/send-telegram/index.ts
+
+      - name: Test Daftar live-read policy
+        if: true
+        run: deno test supabase/functions/_shared/daftar_live_read/policy_test.ts
+
+      - name: Test Daftar live freshness and worker auth
+        if: true
+        run: |
+          deno test supabase/functions/_shared/daftar_live_read/freshness_test.ts
+          deno test supabase/functions/_shared/daftar_sync_auth_test.ts
+
+      - name: Test Daftar live-read Edge Function
+        if: true
+        run: |
+          deno test supabase/functions/_shared/daftar_live_read
+          deno test supabase/functions/_shared/daftar_sync_auth_test.ts
+
+      - name: Check Daftar live-read Edge Function
+        if: true
+        run: deno check supabase/functions/daftar-live-read/index.ts
+
+      - name: Check Daftar sync Edge Functions
+        if: true
+        run: |
+          deno check supabase/functions/daftar-sync/index.ts
+          deno check supabase/functions/daftar-sync-gateway/index.ts
+
+      - name: Test Daftar outbound sync
+        if: true
+        run: |
+          deno test supabase/functions/_shared/daftar_outbound/client_test.ts
+          deno check supabase/functions/daftar-outbound-sync/index.ts
+
+      - name: Check Daftar credit-limit gateway
+        if: true
+        run: deno check supabase/functions/daftar-credit-gateway/index.ts
+
+      - name: Verify Edge Function auth policy
+        if: true
+        run: python3 scripts/verify_edge_auth_policy.py
+
+      - name: Prepare independent iOS identity
+        run: |
+          sed -i '' "s/com.karoxghafoor.zhirox/${BUNDLE_ID}/g" ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName ${DISPLAY_NAME}" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName ${BUNDLE_NAME}" ios/Runner/Info.plist
+
+      - name: Verify iOS 15.5 deployment target
+        run: |
+          grep -F "platform :ios, '15.5'" ios/Podfile
+          grep -F 'IPHONEOS_DEPLOYMENT_TARGET = 15.5;' ios/Runner.xcodeproj/project.pbxproj
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install
+
+      - name: Wire CocoaPods xcconfig and push entitlement
+        run: |
+          cat > ios/Flutter/Debug.xcconfig <<'EOF'
+          #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+          #include "Generated.xcconfig"
+          CODE_SIGN_ENTITLEMENTS=Runner/Runner.entitlements
+          APS_ENVIRONMENT=development
+          EOF
+          cat > ios/Flutter/Release.xcconfig <<'EOF'
+          #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
+          #include "Generated.xcconfig"
+          CODE_SIGN_ENTITLEMENTS=Runner/Runner.entitlements
+          APS_ENVIRONMENT=production
+          EOF
+          grep -Fx 'CODE_SIGN_ENTITLEMENTS=Runner/Runner.entitlements' ios/Flutter/Release.xcconfig
+          grep -Fx 'APS_ENVIRONMENT=production' ios/Flutter/Release.xcconfig
+          grep -F '<key>aps-environment</key>' ios/Runner/Runner.entitlements
+
+      - name: Analyze strictly
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build iOS without signing
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-number "$BUILD_NUMBER" \
+            --dart-define=ZHIROX_BUILD_NUMBER="$BUILD_NUMBER" \
+            --dart-define=ZHIROX_APP_EDITION="$UPDATE_EDITION"
+
+      - name: Verify app identity
+        run: |
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ios/iphoneos/Runner.app/Info.plist | grep -Fx "$BUNDLE_ID"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' build/ios/iphoneos/Runner.app/Info.plist | grep -Fx "$DISPLAY_NAME"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/ios/iphoneos/Runner.app/Info.plist | grep -Fx "$BUILD_NUMBER"
+
+      - name: Package signer-ready IPA with production push entitlement
+        run: |
+          set -euo pipefail
+          rm -rf Payload "$IPA_FILE"
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          find Payload -type d -name _CodeSignature -prune -exec rm -rf {} \;
+          find Payload -type f -name CodeResources -delete
+          find Payload -type f -name embedded.mobileprovision -delete
+          xattr -cr Payload || true
+
+          cat > /tmp/zhirox-signer-entitlements.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>aps-environment</key>
+            <string>production</string>
+          </dict>
+          </plist>
+          EOF
+
+          # Ad-hoc signing is metadata only: it makes the production push
+          # entitlement discoverable to re-signing tools such as iKurd. The
+          # resulting IPA still requires final signing with a real certificate
+          # and provisioning profile before installation.
+          /usr/bin/codesign --force --deep --sign - Payload/Runner.app
+          /usr/bin/codesign --force --sign - --entitlements /tmp/zhirox-signer-entitlements.plist --generate-entitlement-der Payload/Runner.app
+          /usr/bin/codesign -d --entitlements :- Payload/Runner.app 2>/dev/null > /tmp/zhirox-embedded-entitlements.plist
+          /usr/libexec/PlistBuddy -c 'Print :aps-environment' /tmp/zhirox-embedded-entitlements.plist | grep -Fx 'production'
+
+          /usr/bin/zip -qry "$IPA_FILE" Payload
+          unzip -t "$IPA_FILE"
+
+      - name: Verify IPA and calculate SHA256
+        run: |
+          test -s "$IPA_FILE"
+          shasum -a 256 "$IPA_FILE" > "$IPA_FILE.sha256"
+      - name: Upload preview IPA only
+        uses: actions/upload-artifact@v4
+        with:
+          name: zhirox-user-preview-2831
+          path: |
+            ${{ env.IPA_FILE }}
+            ${{ env.IPA_FILE }}.sha256
+          if-no-files-found: error
+          retention-days: 7
