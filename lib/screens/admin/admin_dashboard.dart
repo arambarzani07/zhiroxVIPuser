@@ -627,6 +627,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final totalDebt = (_stats['totalDebt'] ?? 0).toDouble();
     final totalRemaining = (_stats['totalRemaining'] ?? 0).toDouble();
     final totalPayments = (_stats['totalPayments'] ?? 0).toDouble();
+    final unappliedCredit = _stats['unappliedGeneralPaymentsIqd'] as double?;
     final totalDebtUsd = (_stats['totalDebtUsd'] ?? 0).toDouble();
     final totalRemainingUsd = (_stats['totalRemainingUsd'] ?? 0).toDouble();
     final totalPaymentsUsd = (_stats['totalPaymentsUsd'] ?? 0).toDouble();
@@ -726,6 +727,21 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       ),
                     ),
                   ),
+                  if (_statsError == null && unappliedCredit != null && unappliedCredit > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: AppSurface(
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.info_outline_rounded),
+                          title: const Text('پارەدانەوەی لە قەرز کەم نەکراوەتەوە'),
+                          subtitle: Text(
+                            '${AppHelpers.formatCurrency(unappliedCredit)}\n'
+                            'ئەم بڕە پێویستی بە بەراوردی مامەڵە هەیە و لە قەرزی کڕیارانی تر کەم ناکرێتەوە.',
+                          ),
+                        ),
+                      ),
+                    ),
                   if (_statsError != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
