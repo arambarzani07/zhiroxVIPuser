@@ -522,9 +522,21 @@ for marker in (
 ):
     if marker not in profile:
         fail(f'lib/screens/shared/user_profile_screen.dart: currency-safe summary marker missing: {marker}')
-for marker in ('PBService.getCustomerFinanceSnapshot(auth.userId)', '_totalsComplete'):
+# Capture the actor before awaiting and reject stale responses after a session
+# switch. A direct auth.userId call no longer represents the safe implementation.
+for marker in (
+    'final userId = auth.userId;',
+    'final adminId = auth.adminId;',
+    'PBService.getCustomerFinanceSnapshot(userId)',
+    '_totalsComplete',
+):
     if marker not in dashboard_source:
         fail(f'lib/screens/customer/customer_dashboard.dart: currency-safe dashboard marker missing: {marker}')
+session_fence = 'if (!mounted || auth.userId != userId || auth.adminId != adminId) return;'
+finance_call = dashboard_source.find('PBService.getCustomerFinanceSnapshot(userId)')
+snapshot_write = dashboard_source.find('_totalDebtAmount = snapshot[', finance_call)
+if finance_call < 0 or snapshot_write < 0 or session_fence not in dashboard_source[:finance_call] or session_fence not in dashboard_source[finance_call:snapshot_write]:
+    fail('Customer dashboard must capture identity and reject stale finance results before publishing totals')
 
 
 # One shared payment flow must own validation, currency conversion,
