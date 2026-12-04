@@ -57,6 +57,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set isolated preview build number
+        run: echo "BUILD_NUMBER=2831" >> "$GITHUB_ENV"
+
       - name: Resolve app edition
         shell: bash
         run: |
@@ -91,9 +94,6 @@ jobs:
               exit 1
               ;;
           esac
-
-      - name: Set isolated preview build number
-        run: echo "BUILD_NUMBER=2831" >> "$GITHUB_ENV"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
