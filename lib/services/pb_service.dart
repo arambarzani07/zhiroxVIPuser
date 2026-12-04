@@ -1935,6 +1935,9 @@ static Future<List<RecordModel>> getAllApprovedCustomers() async {
       'totalDebt': number(data['total_debt']),
       'totalRemaining': number(data['total_remaining']),
       'totalPayments': number(data['total_payments']),
+      'unappliedGeneralPaymentsIqd': data.containsKey('unapplied_general_payments_iqd')
+          ? nonnegativeDashboardCredit(data['unapplied_general_payments_iqd'])
+          : null,
       'totalDebtUsd': number(data['total_debt_usd']),
       'totalRemainingUsd': number(data['total_remaining_usd']),
       'totalPaymentsUsd': number(data['total_payments_usd']),
@@ -1942,6 +1945,12 @@ static Future<List<RecordModel>> getAllApprovedCustomers() async {
       'pendingRequests': integer(data['pending_requests']),
       'recentActivity': recent,
     };
+  }
+
+  /// An absent or invalid optional server field is unknown, not zero.
+  static double? nonnegativeDashboardCredit(dynamic raw) {
+    final value = raw is num ? raw.toDouble() : double.tryParse('$raw');
+    return value != null && value.isFinite && value >= 0 ? value : null;
   }
 
   static Future<Map<String, dynamic>> getMarketExchangeRates() async {
