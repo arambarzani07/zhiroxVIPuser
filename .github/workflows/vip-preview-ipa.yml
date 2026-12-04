@@ -53,12 +53,11 @@ jobs:
     needs: database-regression
     runs-on: macos-latest
     timeout-minutes: 60
+    env:
+      BUILD_NUMBER: '2831'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set isolated preview build number
-        run: echo "BUILD_NUMBER=2831" >> "$GITHUB_ENV"
 
       - name: Resolve app edition
         shell: bash
