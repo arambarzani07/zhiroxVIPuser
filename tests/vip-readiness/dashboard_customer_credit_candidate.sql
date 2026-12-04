@@ -24,10 +24,32 @@ begin
     raise insufficient_privilege using message = 'admin role required';
   end if;
 
+  -- Do not calculate a projected dashboard from ambiguous or incomplete
+  -- customer mapping. Each official balance must map to exactly one customer.
+  if v_use_daftar_projection and (
+    exists (
+      select 1
+      from private.get_daftar_official_customer_totals(null) x
+      group by x.customer_id
+      having count(*) <> 1 or bool_or(x.balance_iqd is null)
+    )
+    or (
+      select count(*)
+      from private.get_daftar_official_customer_totals(null) x
+      join public.profiles p on p.id=x.customer_id
+      where p.admin_id=v_admin_id and p.role='customer'
+    ) <> coalesce((v_projection->>'official_total_customers')::integer,-1)
+    or (
+      select coalesce(sum(greatest(x.balance_iqd,0)),0)
+      from private.get_daftar_official_customer_totals(null) x
+    ) <> coalesce((v_projection->>'official_balance_iqd')::numeric,-1)
+  ) then
+    raise exception 'daftar_projection_incomplete' using errcode='22000';
+  end if;
+
   with official_customer_ids as materialized (
-    select x.customer_id, max(x.balance_iqd) as balance_iqd
+    select x.customer_id, x.balance_iqd
     from private.get_daftar_official_customer_totals(null) x
-    group by x.customer_id
   ),
   visible_customer_ids as materialized (
     select p.id
@@ -280,7 +302,7 @@ begin
   -- Keep recent activity and pending counts based on materialized local rows.
   return v_result || private.get_daftar_mirror_dashboard_totals(v_admin_id);
 end;
-$function$
+$function$;
 
 -- Default rollback. Commit only after backup, role/tenant tests and approval.
 rollback;
